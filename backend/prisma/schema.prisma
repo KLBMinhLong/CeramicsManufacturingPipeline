@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Stage {
+  forming
+  drying_trimming
+  decorating
+  glazing
+  firing
+  qc_packaging
+}
+
+enum Priority {
+  normal
+  urgent
+}
+
+enum OrderStatus {
+  active
+  needs_review
+  completed
+}
+
+enum AlertSeverity {
+  info
+  critical
+}
+
+model Order {
+  id                String      @id @default(uuid())
+  orderSeq          Int         @unique @default(autoincrement())
+  rawDescription    String
+  aiRawResponse     Json?
+  productType       String
+  quantity          Int
+  pattern           String?
+  glazeType         String
+  heightCm          Float?
+  firingTempCelsius Int
+  clayEstimateKg    Float
+  deadlineDays      Int?
+  priority          Priority    @default(normal)
+  currentStage      Stage       @default(forming)
+  status            OrderStatus @default(active)
+  deletedAt         DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  stageLogs StageLog[]
+  alerts    Alert[]
+
+  @@index([currentStage])
+  @@index([deletedAt])
+}
+
+model StageLog {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  fromStage Stage?
+  toStage   Stage
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+}
+
+model Alert {
+  id          String        @id @default(uuid())
+  orderId     String
+  order       Order         @relation(fields: [orderId], references: [id])
+  severity    AlertSeverity
+  message     String
+  defectCount Int?
+  defectRate  Float?
+  resolved    Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  @@index([orderId])
+}

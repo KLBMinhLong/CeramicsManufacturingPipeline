@@ -1,0 +1,33 @@
+---
+interface Props {
+  orderCode: string;
+  productType: string;
+  quantity: number;
+  priority: "normal" | "urgent";
+  status: "active" | "needs_review" | "completed";
+  href?: string;
+}
+
+const { orderCode, productType, quantity, priority, status, href = "#" } = Astro.props;
+---
+
+<a
+  href={href}
+  class:list={[
+    "block rounded-lg border bg-white p-3 shadow-sm transition duration-150 hover:-translate-y-px hover:shadow-md",
+    status === "needs_review" ? "border-amber-300 bg-amber-50/50" : "border-clay-200",
+    priority === "urgent" ? "ring-1 ring-terracotta-500/40" : "",
+  ]}
+>
+  <div class="flex items-start justify-between gap-2">
+    <span class="font-semibold text-clay-700">{orderCode}</span>
+    {priority === "urgent" && (
+      <span class="rounded bg-terracotta-500 px-1.5 py-0.5 text-xs font-medium text-white">Gấp</span>
+    )}
+  </div>
+  <p class="mt-1 text-sm capitalize text-clay-600">{productType}</p>
+  <p class="text-sm text-clay-500">{quantity} sản phẩm</p>
+  {status === "needs_review" && (
+    <p class="mt-2 text-xs text-amber-700">⚠ Cần kiểm tra lại (AI)</p>
+  )}
+</a>

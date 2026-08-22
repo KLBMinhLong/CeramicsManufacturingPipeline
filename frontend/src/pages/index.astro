@@ -1,0 +1,14 @@
+---
+import Layout from "../layouts/Layout.astro";
+import NewOrderForm from "../components/NewOrderForm";
+import KanbanBoard from "../components/KanbanBoard";
+---
+
+<Layout>
+  <section class="mb-6">
+    <NewOrderForm client:load />
+  </section>
+  <section>
+    <KanbanBoard client:load />
+  </section>
+</Layout>
