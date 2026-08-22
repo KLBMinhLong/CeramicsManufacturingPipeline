@@ -9,11 +9,32 @@ export const STAGES = [
 
 export type StageCode = (typeof STAGES)[number]["code"];
 
+export interface StageLog {
+  id: string;
+  orderId: string;
+  fromStage: StageCode | null;
+  toStage: StageCode;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface AlertItem {
+  id: string;
+  orderId: string;
+  severity: "info" | "critical";
+  message: string;
+  defectCount: number | null;
+  defectRate: number | null;
+  resolved: boolean;
+  createdAt: string;
+}
+
 export interface Order {
   id: string;
   orderCode: string;
   orderSeq: number;
   rawDescription: string;
+  aiRawResponse: unknown;
   productType: string;
   quantity: number;
   pattern: string | null;
@@ -27,6 +48,11 @@ export interface Order {
   status: "active" | "needs_review" | "completed";
   createdAt: string;
   updatedAt: string;
+}
+
+export interface OrderDetail extends Order {
+  stageLogs: StageLog[];
+  alerts: AlertItem[];
 }
 
 const baseUrl = import.meta.env.PUBLIC_API_BASE_URL ?? "http://localhost:4000";
@@ -49,20 +75,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   listOrders: () => request<Order[]>("/api/orders"),
-  getOrder: (id: string) => request<Order & { stageLogs: unknown[]; alerts: unknown[] }>(`/api/orders/${id}`),
+  getOrder: (id: string) => request<OrderDetail>(`/api/orders/${id}`),
   createOrder: (rawDescription: string) =>
     request<Order>("/api/orders", {
       method: "POST",
       body: JSON.stringify({ rawDescription }),
     }),
-  advanceStage: (id: string, toStage: StageCode) =>
+  advanceStage: (id: string, toStage: StageCode, note?: string) =>
     request<Order>(`/api/orders/${id}/stage`, {
       method: "PATCH",
-      body: JSON.stringify({ toStage }),
+      body: JSON.stringify({ toStage, note }),
     }),
   submitQc: (id: string, defectCount: number) =>
-    request<unknown>(`/api/orders/${id}/qc-result`, {
+    request<AlertItem | null>(`/api/orders/${id}/qc-result`, {
       method: "POST",
       body: JSON.stringify({ defectCount }),
     }),
+  deleteOrder: (id: string) =>
+    request<void>(`/api/orders/${id}`, {
+      method: "DELETE",
+    }),
+  listAlerts: () => request<AlertItem[]>("/api/alerts"),
 };
