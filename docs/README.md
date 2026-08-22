@@ -2,13 +2,12 @@
 
 Spec documents for **Đề 2 — Ceramics Manufacturing Pipeline** (Gốm Thủ Đức technical test).
 
-| File | Purpose | Read when |
-|---|---|---|
-| [business-spec.md](./business-spec.md) | Nghiệp vụ: 6 công đoạn, intake, alerts, dashboard, out-of-scope | Before any feature work |
-| [architecture.md](./architecture.md) | Stack, repo layout, Prisma schema, API, env vars, local run | Before scaffolding code |
-| [ai-prompts.md](./ai-prompts.md) | Gemini prompt, zod schema, post-processing, 8 regression cases | Before `ai.service.ts` |
-| [ui-guidelines.md](./ui-guidelines.md) | Look & feel theo gomthuduc.vn, Kanban layout, design tokens | Before frontend (bước 6) |
-| [reference/GOM_THU_DUC_DE_BAI_TEST_KY_THUAT.pdf](./reference/GOM_THU_DUC_DE_BAI_TEST_KY_THUAT.pdf) | Đề gốc PDF (read-only reference) | When clarifying grading requirements |
+| File                                  | Purpose                                                              | Read when                  |
+| ------------------------------------- | -------------------------------------------------------------------- | -------------------------- |
+| [business-spec.md](./business-spec.md) | Nghiệp vụ: 6 công đoạn, intake, alerts, dashboard, out-of-scope | Before any feature work    |
+| [architecture.md](./architecture.md)   | Stack, repo layout, Prisma schema, API, env vars, local run          | Before scaffolding code    |
+| [ai-prompts.md](./ai-prompts.md)       | Gemini prompt, zod schema, post-processing, 8 regression cases       | Before`ai.service.ts`    |
+| [ui-guidelines.md](./ui-guidelines.md) | Look & feel theo gomthuduc.vn, Kanban layout, design tokens          | Before frontend (bước 6) |
 
 **Agent workflow:** root [`AGENTS.md`](../AGENTS.md) defines build order and hard constraints. Run [`.cursor/commands/verify.md`](../.cursor/commands/verify.md) (`/verify`) after each major step.
 

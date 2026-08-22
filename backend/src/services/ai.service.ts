@@ -33,22 +33,43 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
 // ── Core: call Gemini model ────────────────────────────────
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function callModel(rawDescription: string, correctionNote?: string): Promise<string> {
   const input = correctionNote
     ? `${rawDescription}\n\n(Your previous response was invalid: ${correctionNote}. Return ONLY the JSON object, no other text.)`
     : rawDescription;
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: input,
-    config: {
-      systemInstruction: ORDER_EXTRACTION_SYSTEM_PROMPT,
-      responseMimeType: "application/json",
-      responseSchema: aiOutputJsonSchema,
-    },
-  });
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: input,
+        config: {
+          systemInstruction: ORDER_EXTRACTION_SYSTEM_PROMPT,
+          responseMimeType: "application/json",
+          responseSchema: aiOutputJsonSchema,
+        },
+      });
 
-  return response.text ?? "";
+      return response.text ?? "";
+    } catch (err: unknown) {
+      const errStr = String(err);
+      const isTransient = errStr.includes("503") || errStr.includes("429") || errStr.includes("RESOURCE_EXHAUSTED") || errStr.includes("UNAVAILABLE");
+      if (isTransient && attempt < maxAttempts) {
+        const delayMs = attempt * 3000;
+        console.warn(`[ai.service] Gemini transient error (${errStr.slice(0, 80)}...), retrying in ${delayMs / 1000}s (attempt ${attempt}/${maxAttempts})...`);
+        await sleep(delayMs);
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  return "";
 }
 
 // ── Post-processing (deterministic) ────────────────────────

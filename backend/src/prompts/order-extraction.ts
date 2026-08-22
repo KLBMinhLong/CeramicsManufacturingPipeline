@@ -36,4 +36,4 @@ Output: {"product_type":"jar","quantity":15,"pattern":null,"glaze_type_raw":"uns
 
 Now extract from the user's order description below, following the exact same rules.`;
 
-export const GEMINI_MODEL = "gemini-3.7-flash";
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
