@@ -2,7 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
-html,
-body {
-  @apply bg-clay-50 text-clay-800 antialiased;
+@layer base {
+  html,
+  body {
+    @apply bg-clay-50 text-clay-800 antialiased selection:bg-terracotta-200 selection:text-terracotta-900;
+  }
+}
+
+/* Custom smooth scrollbar for horizontal Kanban and lists */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f0ebe3;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c8b9a6;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a9947e;
+}
+
+/* Accessible focus styling */
+:focus-visible {
+  outline: 2px solid #c4704b;
+  outline-offset: 2px;
 }

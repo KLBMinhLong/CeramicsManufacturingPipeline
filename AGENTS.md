@@ -35,6 +35,7 @@ Vì ít có người duyệt từng bước, mọi sai lệch phải được ch
 6. **Không hardcode API key/token.** Chỉ đọc từ `.env`. Thêm `.gitignore` ngay ở commit đầu tiên, đảm bảo `.env` không bao giờ lên Git.
 7. **Không chạy lệnh phá hủy dữ liệu hoặc lịch sử** (drop database, `git push --force`, `git reset --hard` trên nhánh chính) mà không dừng lại hỏi trước — kể cả ở Autopilot.
 8. **Thiếu biến môi trường bắt buộc** (`GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `DATABASE_URL`) → dừng lại, báo cho người dùng. Không bịa giá trị giả để code "chạy được cho có".
+9. **Không hardcode raw emoji trong code UI hay chuỗi thông báo frontend** (`✅`, `🔴`, `⚠️`, `🔥`...) — luôn dùng component từ thư viện icons như `lucide-react` (hoặc shadcn) để đảm bảo đồng bộ thiết kế, chuẩn màu sắc Tailwind và hiển thị đa nền tảng.
 
 ## Thứ tự build — bám đúng trọng số chấm điểm, không làm tắt
 
