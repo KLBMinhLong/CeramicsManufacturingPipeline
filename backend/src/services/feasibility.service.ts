@@ -274,3 +274,91 @@ export async function getOrderFeasibilityAnalysis(orderId: string): Promise<Feas
     ...result,
   };
 }
+
+export interface CapacityConfigItem {
+  id: string;
+  stepType: Stage;
+  label: string;
+  dailyCapacity: number;
+  batchCapacity: number | null;
+  committedQuantity: number;
+  utilizationPercent: number;
+  active: boolean;
+  updatedAt: Date;
+}
+
+/**
+ * Get all capacity configs with current factory load
+ */
+export async function getWorkshopCapacityStatus(): Promise<CapacityConfigItem[]> {
+  await ensureCapacityConfigSeeded();
+  const configs = await prisma.capacityConfig.findMany({
+    orderBy: { stepType: "asc" },
+  });
+  const committed = await getCommittedCapacity();
+
+  const stageOrder: Stage[] = [
+    "forming",
+    "drying_trimming",
+    "decorating",
+    "glazing",
+    "firing",
+    "qc_packaging",
+  ];
+
+  // Map to structured output
+  return stageOrder.map((stg) => {
+    const cfg = configs.find((c) => c.stepType === stg) || {
+      id: stg,
+      stepType: stg,
+      dailyCapacity: WORKSHOP_CAPACITY[stg].dailyCapacity,
+      batchCapacity: stg === "firing" ? 200 : null,
+      active: true,
+      updatedAt: new Date(),
+    };
+
+    const commQty = committed[stg] || 0;
+    const util = cfg.dailyCapacity > 0 ? Math.min(100, Math.round((commQty / (cfg.dailyCapacity * 3)) * 100)) : 0;
+
+    return {
+      id: cfg.id,
+      stepType: stg,
+      label: STAGE_NAMES_VI[stg] || stg,
+      dailyCapacity: cfg.dailyCapacity,
+      batchCapacity: cfg.batchCapacity,
+      committedQuantity: commQty,
+      utilizationPercent: util,
+      active: cfg.active,
+      updatedAt: cfg.updatedAt,
+    };
+  });
+}
+
+/**
+ * Update capacity configuration for a stage
+ */
+export async function updateCapacityConfig(
+  stepType: Stage,
+  dailyCapacity: number,
+  batchCapacity?: number | null
+): Promise<void> {
+  await prisma.capacityConfig.upsert({
+    where: { stepType },
+    update: {
+      dailyCapacity,
+      batchCapacity: batchCapacity !== undefined ? batchCapacity : null,
+      active: true,
+    },
+    create: {
+      stepType,
+      dailyCapacity,
+      batchCapacity: batchCapacity !== undefined ? batchCapacity : null,
+      active: true,
+    },
+  });
+
+  // Also update in-memory fallback
+  if (WORKSHOP_CAPACITY[stepType]) {
+    WORKSHOP_CAPACITY[stepType].dailyCapacity = dailyCapacity;
+  }
+}

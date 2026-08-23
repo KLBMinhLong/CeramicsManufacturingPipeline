@@ -94,6 +94,18 @@ export interface FeasibilityAnalysis {
   note: string;
 }
 
+export interface CapacityConfigItem {
+  id: string;
+  stepType: StageCode;
+  label: string;
+  dailyCapacity: number;
+  batchCapacity: number | null;
+  committedQuantity: number;
+  utilizationPercent: number;
+  active: boolean;
+  updatedAt: string;
+}
+
 export interface Order {
   id: string;
   orderCode: string;
@@ -165,6 +177,12 @@ export const api = {
   },
   getOrder: (id: string) => request<OrderDetail>(`/api/orders/${id}`),
   getFeasibility: (id: string) => request<FeasibilityAnalysis>(`/api/orders/${id}/feasibility`),
+  getCapacityStatus: () => request<CapacityConfigItem[]>("/api/capacity"),
+  updateCapacityConfig: (stepType: StageCode, dailyCapacity: number, batchCapacity?: number | null) =>
+    request<CapacityConfigItem[]>("/api/capacity", {
+      method: "PATCH",
+      body: JSON.stringify({ stepType, dailyCapacity, batchCapacity }),
+    }),
   createOrder: (rawDescription: string) =>
     request<Order>("/api/orders", {
       method: "POST",

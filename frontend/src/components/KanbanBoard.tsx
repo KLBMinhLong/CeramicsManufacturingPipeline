@@ -25,6 +25,7 @@ import {
   Ban,
   Check,
   RotateCcw,
+  Sliders,
 } from "lucide-react";
 import { STAGES, api, type Order, type StageCode } from "../lib/api";
 import {
@@ -36,6 +37,8 @@ import {
 import ReviewAndEditModal from "./ReviewAndEditModal";
 import StageConfirmModal from "./StageConfirmModal";
 import QcDecisionModal from "./QcDecisionModal";
+import CapacityConfigModal from "./CapacityConfigModal";
+import FeasibilityDetailModal from "./FeasibilityDetailModal";
 
 const POLL_MS = 6000;
 
@@ -86,6 +89,8 @@ export default function KanbanBoard() {
   const [confirmNextStage, setConfirmNextStage] = useState<StageCode | null>(null);
   const [qcModalOrder, setQcModalOrder] = useState<Order | null>(null);
   const [qcFeedback, setQcFeedback] = useState<{ message: string; critical: boolean } | null>(null);
+  const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
+  const [feasibilityModalOrder, setFeasibilityModalOrder] = useState<Order | null>(null);
 
   // Fetch orders from backend
   const fetchOrders = useCallback(async (showRefreshing = false) => {
@@ -325,6 +330,16 @@ export default function KanbanBoard() {
 
           <button
             type="button"
+            onClick={() => setIsCapacityModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-clay-300 bg-white px-3 py-2 text-xs font-bold text-clay-700 hover:bg-clay-50 hover:text-clay-900 transition shadow-xs"
+            title="Cấu hình định mức công suất hàng ngày cho 6 công đoạn xưởng"
+          >
+            <Sliders className="h-3.5 w-3.5 text-terracotta-600" />
+            <span className="hidden sm:inline">Định mức xưởng</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => fetchOrders(true)}
             className="inline-flex items-center justify-center rounded-xl border border-clay-200 p-2 text-clay-600 hover:bg-clay-100 hover:text-clay-800 transition"
             title="Làm mới dữ liệu (Tự động polling mỗi 6s)"
@@ -444,16 +459,23 @@ export default function KanbanBoard() {
 
                       {/* Feasibility Indicator */}
                       {feasibility && (
-                        <div className={`mt-3 rounded-xl p-2.5 text-xs border ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}>
-                          <div className="flex items-center gap-1.5 font-bold">
-                            {order.feasibilityStatus === "feasible" ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                            ) : order.feasibilityStatus === "at_risk" ? (
-                              <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                            ) : (
-                              <AlertOctagon className="h-3.5 w-3.5 text-red-600 shrink-0" />
-                            )}
-                            <span>Khả năng đáp ứng: {feasibility.label}</span>
+                        <div
+                          onClick={() => setFeasibilityModalOrder(order)}
+                          className={`mt-3 rounded-xl p-2.5 text-xs border cursor-pointer transition hover:opacity-90 ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}
+                          title="Bấm để xem phân tích chi tiết công suất 6 công đoạn"
+                        >
+                          <div className="flex items-center justify-between font-bold">
+                            <div className="flex items-center gap-1.5">
+                              {order.feasibilityStatus === "feasible" ? (
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                              ) : order.feasibilityStatus === "at_risk" ? (
+                                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                              ) : (
+                                <AlertOctagon className="h-3.5 w-3.5 text-red-600 shrink-0" />
+                              )}
+                              <span>Khả năng đáp ứng: {feasibility.label}</span>
+                            </div>
+                            <span className="text-[10px] underline font-semibold opacity-75 hover:opacity-100">Chi tiết &rarr;</span>
                           </div>
                           {order.feasibilityNote && (
                             <p className="mt-1 text-[11px] leading-tight opacity-90">{order.feasibilityNote}</p>
@@ -756,6 +778,23 @@ export default function KanbanBoard() {
             setQcFeedback(fb);
             fetchOrders();
           }}
+        />
+      )}
+
+      {/* 4. Workshop Capacity Configuration Modal */}
+      {isCapacityModalOpen && (
+        <CapacityConfigModal
+          onClose={() => setIsCapacityModalOpen(false)}
+          onSuccess={() => fetchOrders()}
+        />
+      )}
+
+      {/* 5. Order Feasibility Analytics Modal */}
+      {feasibilityModalOrder && (
+        <FeasibilityDetailModal
+          order={feasibilityModalOrder}
+          onClose={() => setFeasibilityModalOrder(null)}
+          onSuccess={() => fetchOrders()}
         />
       )}
     </div>

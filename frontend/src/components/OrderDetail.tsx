@@ -32,6 +32,7 @@ import ReviewAndEditModal from "./ReviewAndEditModal";
 import StageConfirmModal from "./StageConfirmModal";
 import QcDecisionModal from "./QcDecisionModal";
 import ProductionLogTimeline from "./ProductionLogTimeline";
+import FeasibilityDetailModal from "./FeasibilityDetailModal";
 
 function getNextStage(current: StageCode): StageCode | null {
   const idx = STAGES.findIndex((s) => s.code === current);
@@ -63,6 +64,7 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [isQcModalOpen, setIsQcModalOpen] = useState(false);
+  const [isFeasibilityModalOpen, setIsFeasibilityModalOpen] = useState(false);
   const [qcFeedback, setQcFeedback] = useState<{ text: string; critical: boolean } | null>(null);
 
   const id = propId || (typeof window !== "undefined" ? window.location.pathname.split("/").filter(Boolean).pop() || "" : "");
@@ -229,18 +231,27 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
 
           {/* Feasibility pill */}
           {feasibility && (
-            <div className={`mt-3 flex items-start gap-2.5 rounded-xl p-3 text-xs border ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}>
-              {order.feasibilityStatus === "feasible" ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-              ) : order.feasibilityStatus === "at_risk" ? (
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-              ) : (
-                <AlertOctagon className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
-              )}
-              <div>
-                <span className="font-bold">Đánh giá khả năng đáp ứng: {feasibility.label}</span>
-                <p className="mt-0.5 opacity-90">{order.feasibilityNote || feasibility.desc}</p>
+            <div className={`mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl p-3 text-xs border ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}>
+              <div className="flex items-start gap-2.5">
+                {order.feasibilityStatus === "feasible" ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : order.feasibilityStatus === "at_risk" ? (
+                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertOctagon className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <span className="font-bold">Đánh giá khả năng đáp ứng: {feasibility.label}</span>
+                  <p className="mt-0.5 opacity-90">{order.feasibilityNote || feasibility.desc}</p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsFeasibilityModalOpen(true)}
+                className="shrink-0 rounded-lg bg-white/80 hover:bg-white px-3 py-1.5 font-bold shadow-xs border border-clay-300/60 transition text-clay-800"
+              >
+                Xem phân tích công suất &rarr;
+              </button>
             </div>
           )}
         </div>
@@ -464,6 +475,15 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
             setQcFeedback(fb);
             fetchDetail();
           }}
+        />
+      )}
+
+      {/* Feasibility Analysis Modal */}
+      {isFeasibilityModalOpen && (
+        <FeasibilityDetailModal
+          order={order}
+          onClose={() => setIsFeasibilityModalOpen(false)}
+          onSuccess={() => fetchDetail()}
         />
       )}
     </div>
