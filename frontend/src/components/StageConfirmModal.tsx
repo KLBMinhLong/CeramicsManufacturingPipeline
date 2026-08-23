@@ -42,26 +42,27 @@ export default function StageConfirmModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-      <div className="w-full max-w-md rounded-2xl border border-clay-200 bg-white p-6 shadow-modal">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-clay-100 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-terracotta-100 text-terracotta-600">
-              <Layers className="h-4 w-4" />
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 p-4 sm:p-6 backdrop-blur-sm animate-fade-in">
+      <div className="flex min-h-full items-center justify-center p-2 text-center sm:p-0">
+        <div className="relative w-full max-w-md transform overflow-hidden rounded-3xl bg-white text-left p-6 shadow-2xl transition-all border border-clay-200 my-8">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-clay-100 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-terracotta-100 text-terracotta-600">
+                <Layers className="h-4 w-4" />
+              </div>
+              <h3 className="text-base font-bold text-clay-900">
+                Xác nhận chuyển công đoạn
+              </h3>
             </div>
-            <h3 className="text-base font-bold text-clay-900">
-              Xác nhận chuyển công đoạn
-            </h3>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full p-1.5 text-clay-400 hover:bg-clay-100 hover:text-clay-600 transition"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full p-1 text-clay-400 hover:bg-clay-100 hover:text-clay-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
 
         {/* Transition Summary Card */}
         <div className="mt-4 rounded-xl bg-clay-50 p-4 border border-clay-200/80">
