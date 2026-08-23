@@ -127,6 +127,16 @@ export async function getOrder(req: Request, res: Response, next: NextFunction) 
   }
 }
 
+export async function getOrderFeasibility(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { getOrderFeasibilityAnalysis } = await import("../services/feasibility.service.js");
+    const analysis = await getOrderFeasibilityAnalysis(req.params.id!);
+    res.json(analysis);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function patchOrderStage(req: Request, res: Response, next: NextFunction) {
   try {
     const body = UpdateStageBodySchema.parse(req.body);

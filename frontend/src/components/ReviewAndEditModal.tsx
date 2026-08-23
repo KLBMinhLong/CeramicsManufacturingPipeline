@@ -13,9 +13,17 @@ import {
   FileEdit,
   ShieldCheck,
   Ban,
+  Layers,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
-import { api, type Order } from "../lib/api";
-import { FEASIBILITY_CONFIG, getProductTypeVi, PRODUCT_TYPES_VI } from "../lib/constants";
+import { api, type Order, type FeasibilityAnalysis } from "../lib/api";
+import {
+  FEASIBILITY_CONFIG,
+  getProductTypeVi,
+  PRODUCT_TYPES_VI,
+  STAGE_NAMES_VI,
+} from "../lib/constants";
 
 interface ReviewAndEditModalProps {
   order: Order | null;
@@ -44,6 +52,9 @@ export default function ReviewAndEditModal({
   const [overrideReason, setOverrideReason] = useState("");
   const [isRejecting, setIsRejecting] = useState(false);
   const [isOverriding, setIsOverriding] = useState(false);
+  const [showBreakdown, setShowBreakdown] = useState(false);
+  const [feasibilityData, setFeasibilityData] = useState<FeasibilityAnalysis | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +67,13 @@ export default function ReviewAndEditModal({
     setPattern(order.pattern || "");
     setDeadlineDays(order.deadlineDays || null);
     setPriority(order.priority || "normal");
+
+    // Fetch dynamic feasibility analysis
+    api.getFeasibility(order.id)
+      .then((data) => setFeasibilityData(data))
+      .catch(() => {
+        // Fallback to order fields
+      });
   }, [order]);
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -128,6 +146,9 @@ export default function ReviewAndEditModal({
       await api.overrideFeasibility(order.id, overrideReason.trim());
       onSuccess();
       setIsOverriding(false);
+      // Refresh feasibility
+      const refreshed = await api.getFeasibility(order.id);
+      setFeasibilityData(refreshed);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Lỗi khi phê duyệt ngoại lệ");
     } finally {
@@ -135,7 +156,8 @@ export default function ReviewAndEditModal({
     }
   };
 
-  const feasibility = order.feasibilityStatus ? FEASIBILITY_CONFIG[order.feasibilityStatus] : null;
+  const statusKey = feasibilityData?.status || order.feasibilityStatus || "feasible";
+  const feasibility = FEASIBILITY_CONFIG[statusKey];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
@@ -158,7 +180,7 @@ export default function ReviewAndEditModal({
                 )}
               </div>
               <p className="text-xs text-clay-500">
-                Đối chiếu nội dung gốc của khách với thông số đã bóc tách
+                Đối chiếu yêu cầu gốc với thông số AI và năng lực thực tế xưởng
               </p>
             </div>
           </div>
@@ -171,7 +193,7 @@ export default function ReviewAndEditModal({
           </button>
         </div>
 
-        {/* Original prompt text */}
+        {/* 1. Original Prompt */}
         <div className="mt-4 rounded-xl bg-clay-50 p-3.5 border border-clay-200/80">
           <span className="text-[11px] font-bold text-clay-500 uppercase tracking-wider">
             Nội dung yêu cầu ban đầu của khách hàng:
@@ -181,41 +203,70 @@ export default function ReviewAndEditModal({
           </p>
         </div>
 
-        {/* Feasibility Assessment Pill */}
+        {/* 2. Feasibility Assessment Pill & Breakdown */}
         {feasibility && (
           <div
-            className={`mt-4 flex items-start gap-3 rounded-xl p-3.5 border ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}
+            className={`mt-4 rounded-xl p-3.5 border ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}
           >
-            {order.feasibilityStatus === "feasible" ? (
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
-            ) : order.feasibilityStatus === "at_risk" ? (
-              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
-            ) : (
-              <AlertOctagon className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
-            )}
-            <div className="flex-1 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm">
-                  Đánh giá năng lực xưởng: {feasibility.label}
-                </span>
-                {order.feasibilityStatus === "not_feasible" && (
-                  <button
-                    type="button"
-                    onClick={() => setIsOverriding(!isOverriding)}
-                    className="rounded bg-red-700 text-white px-2 py-1 text-[10px] font-bold hover:bg-red-800 transition"
-                  >
-                    Duyệt vượt hạn mức
-                  </button>
-                )}
+            <div className="flex items-start gap-3">
+              {statusKey === "feasible" || statusKey === "overridden" ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
+              ) : statusKey === "at_risk" ? (
+                <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
+              ) : (
+                <AlertOctagon className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
+              )}
+              <div className="flex-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm">
+                    Khả năng đáp ứng tiến độ xưởng: {feasibility.label}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {statusKey === "not_feasible" && (
+                      <button
+                        type="button"
+                        onClick={() => setIsOverriding(!isOverriding)}
+                        className="rounded bg-red-700 text-white px-2.5 py-1 text-[10px] font-bold hover:bg-red-800 transition shadow-xs"
+                      >
+                        Duyệt vượt hạn mức
+                      </button>
+                    )}
+                    {feasibilityData?.stageBreakdown && (
+                      <button
+                        type="button"
+                        onClick={() => setShowBreakdown(!showBreakdown)}
+                        className="inline-flex items-center gap-1 font-bold underline text-[11px] hover:opacity-80"
+                      >
+                        <span>Chi tiết công suất</span>
+                        {showBreakdown ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="mt-1 leading-relaxed">{feasibilityData?.note || order.feasibilityNote || feasibility.desc}</p>
               </div>
-              <p className="mt-1 leading-relaxed">{order.feasibilityNote || feasibility.desc}</p>
             </div>
+
+            {/* Stage Capacity Breakdown table (if expanded) */}
+            {showBreakdown && feasibilityData?.stageBreakdown && (
+              <div className="mt-3 border-t border-clay-200/60 pt-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                  {Object.entries(feasibilityData.stageBreakdown).map(([stg, info]) => (
+                    <div key={stg} className="rounded-lg bg-white/80 p-2 border border-clay-200/50">
+                      <span className="font-bold text-clay-800">{STAGE_NAMES_VI[stg as any] || stg}</span>
+                      <p className="text-clay-500 mt-0.5">Cần: <strong className="text-clay-800">{info.daysRequired} ngày</strong></p>
+                      <p className="text-[10px] text-clay-400">Đang chạy: {info.committedQuantity} cái (Định mức: {info.capacityPerDay}/ngày)</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Override Form (if opened) */}
+        {/* 3. Override Form (if opened) */}
         {isOverriding && (
-          <form onSubmit={handleOverride} className="mt-3 rounded-xl border border-purple-200 bg-purple-50 p-4 space-y-3">
+          <form onSubmit={handleOverride} className="mt-3 rounded-xl border border-purple-200 bg-purple-50 p-4 space-y-3 animate-fade-in">
             <span className="text-xs font-bold text-purple-900">
               Nhập lý do cho phép sản xuất dù đơn hàng báo quá tải (Override Reason):
             </span>
@@ -246,7 +297,7 @@ export default function ReviewAndEditModal({
           </form>
         )}
 
-        {/* Main Edit Form */}
+        {/* 4. Main Edit Form */}
         <form onSubmit={handleSaveEdit} className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {/* Product Type */}
@@ -435,10 +486,10 @@ export default function ReviewAndEditModal({
                 {(order.status === "ready_for_review" || order.status === "needs_input" || order.status === "needs_review") && (
                   <button
                     type="button"
-                    disabled={submitting || order.feasibilityStatus === "not_feasible"}
+                    disabled={submitting || statusKey === "not_feasible"}
                     onClick={handleApprove}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-terracotta-500 to-terracotta-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:from-terracotta-600 hover:to-terracotta-700 disabled:opacity-50"
-                    title={order.feasibilityStatus === "not_feasible" ? "Cần phê duyệt vượt hạn mức trước" : "Duyệt đơn và chuyển vào sản xuất"}
+                    title={statusKey === "not_feasible" ? "Cần phê duyệt vượt hạn mức trước" : "Duyệt đơn và chuyển vào sản xuất"}
                   >
                     <ShieldCheck className="h-4 w-4" />
                     <span>Duyệt vào sản xuất</span>

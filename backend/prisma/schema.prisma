@@ -45,6 +45,26 @@ enum AlertSeverity {
   critical
 }
 
+enum ActorType {
+  USER
+  SYSTEM
+}
+
+enum ActionType {
+  ORDER_CREATED_READY_FOR_REVIEW
+  ORDER_CREATED_NEEDS_INPUT
+  ORDER_EDITED
+  MANAGER_APPROVED
+  MANAGER_REJECTED
+  FEASIBILITY_OVERRIDDEN
+  STAGE_TRANSITION
+  QC_PASSED
+  QC_FAILED_CRITICAL
+  REWORK_INITIATED
+  SCRAP_RECORDED
+  ORDER_DELETED
+}
+
 model Order {
   id                String             @id @default(uuid())
   orderSeq          Int                @unique @default(autoincrement())
@@ -132,13 +152,23 @@ model Rework {
 }
 
 model ProductionLog {
-  id        String   @id @default(uuid())
+  id        String     @id @default(uuid())
   orderId   String
-  order     Order    @relation(fields: [orderId], references: [id])
-  actor     String   @default("Hệ thống")
-  action    String
+  order     Order      @relation(fields: [orderId], references: [id])
+  actor     String     @default("Hệ thống")
+  actorType ActorType  @default(SYSTEM)
+  action    ActionType
   note      String?
-  createdAt DateTime @default(now())
+  createdAt DateTime   @default(now())
 
   @@index([orderId])
+}
+
+model CapacityConfig {
+  id            String   @id @default(uuid())
+  stepType      Stage    @unique
+  dailyCapacity Int
+  batchCapacity Int?
+  active        Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
 }

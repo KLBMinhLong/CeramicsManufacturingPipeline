@@ -4,6 +4,7 @@ import {
   deleteOrder,
   getAlerts,
   getOrder,
+  getOrderFeasibility,
   getOrders,
   patchEditOrder,
   patchOrderStage,
@@ -20,6 +21,7 @@ export const ordersRouter = Router();
 ordersRouter.post("/", createOrder);
 ordersRouter.get("/", getOrders);
 ordersRouter.get("/:id", getOrder);
+ordersRouter.get("/:id/feasibility", getOrderFeasibility);
 ordersRouter.patch("/:id/stage", patchOrderStage);
 ordersRouter.post("/:id/approve", postApproveOrder);
 ordersRouter.post("/:id/reject", postRejectOrder);

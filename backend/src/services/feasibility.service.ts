@@ -1,11 +1,12 @@
-import type { FeasibilityStatus } from "@prisma/client";
+import { type FeasibilityStatus, type Stage } from "@prisma/client";
+import { prisma } from "../db/prisma.js";
 
 export interface StageCapacity {
   dailyCapacity: number; // số lượng sản phẩm tối đa / ngày
   unit: string;
 }
 
-export const WORKSHOP_CAPACITY: Record<string, StageCapacity> = {
+export const WORKSHOP_CAPACITY: Record<Stage, StageCapacity> = {
   forming: { dailyCapacity: 100, unit: "cái/ngày" },
   drying_trimming: { dailyCapacity: 150, unit: "cái/ngày" },
   decorating: { dailyCapacity: 120, unit: "cái/ngày" },
@@ -14,19 +15,7 @@ export const WORKSHOP_CAPACITY: Record<string, StageCapacity> = {
   qc_packaging: { dailyCapacity: 200, unit: "cái/ngày" },
 };
 
-export interface FeasibilityResult {
-  status: FeasibilityStatus;
-  totalDaysRequired: number;
-  bottleneckStage: {
-    stage: string;
-    label: string;
-    days: number;
-  };
-  stageBreakdown: Record<string, number>;
-  note: string;
-}
-
-const STAGE_NAMES_VI: Record<string, string> = {
+export const STAGE_NAMES_VI: Record<Stage, string> = {
   forming: "Tạo hình mộc",
   drying_trimming: "Phơi sấy & Sửa mộc",
   decorating: "Vẽ họa tiết",
@@ -35,10 +24,91 @@ const STAGE_NAMES_VI: Record<string, string> = {
   qc_packaging: "QC & Đóng gói",
 };
 
+export interface FeasibilityResult {
+  status: FeasibilityStatus;
+  totalDaysRequired: number;
+  bottleneckStage: {
+    stage: Stage;
+    label: string;
+    days: number;
+  };
+  stageBreakdown: Record<string, { daysRequired: number; committedQuantity: number; capacityPerDay: number }>;
+  note: string;
+}
+
+/**
+ * Seed initial CapacityConfig in DB if not present
+ */
+export async function ensureCapacityConfigSeeded(): Promise<void> {
+  const count = await prisma.capacityConfig.count();
+  if (count === 0) {
+    const stages: Stage[] = [
+      "forming",
+      "drying_trimming",
+      "decorating",
+      "glazing",
+      "firing",
+      "qc_packaging",
+    ];
+
+    for (const stage of stages) {
+      await prisma.capacityConfig.upsert({
+        where: { stepType: stage },
+        update: {},
+        create: {
+          stepType: stage,
+          dailyCapacity: WORKSHOP_CAPACITY[stage].dailyCapacity,
+          batchCapacity: stage === "firing" ? 200 : null,
+          active: true,
+        },
+      });
+    }
+  }
+}
+
+/**
+ * Get current committed quantities per stage from active in-production batches
+ */
+export async function getCommittedCapacity(): Promise<Record<Stage, number>> {
+  const result: Record<Stage, number> = {
+    forming: 0,
+    drying_trimming: 0,
+    decorating: 0,
+    glazing: 0,
+    firing: 0,
+    qc_packaging: 0,
+  };
+
+  const activeOrders = await prisma.order.findMany({
+    where: {
+      deletedAt: null,
+      status: {
+        in: ["in_production", "approved", "active"],
+      },
+    },
+    select: {
+      currentStage: true,
+      quantity: true,
+    },
+  });
+
+  for (const o of activeOrders) {
+    if (result[o.currentStage] !== undefined) {
+      result[o.currentStage] += o.quantity;
+    }
+  }
+
+  return result;
+}
+
 /**
  * Tính toán khả năng đáp ứng & tiến độ sản xuất thực tế tại xưởng Gốm Thủ Đức
  */
-export function calculateFeasibility(quantity: number, deadlineDays: number | null): FeasibilityResult {
+export function calculateFeasibility(
+  quantity: number,
+  deadlineDays: number | null,
+  committed: Partial<Record<Stage, number>> = {}
+): FeasibilityResult {
   if (quantity <= 0) {
     return {
       status: "feasible",
@@ -49,37 +119,79 @@ export function calculateFeasibility(quantity: number, deadlineDays: number | nu
     };
   }
 
-  // 1. Tính thời gian cần cho từng công đoạn
-  const formingDays = quantity / WORKSHOP_CAPACITY.forming.dailyCapacity;
-  const dryingDays = Math.max(1, quantity / WORKSHOP_CAPACITY.drying_trimming.dailyCapacity); // Sấy tối thiểu 1 ngày
-  const decoratingDays = quantity / WORKSHOP_CAPACITY.decorating.dailyCapacity;
-  const glazingDays = quantity / WORKSHOP_CAPACITY.glazing.dailyCapacity;
-  const firingDays = Math.max(1, Math.ceil(quantity / WORKSHOP_CAPACITY.firing.dailyCapacity)); // Nung lò ít nhất 1 chu kỳ lò
-  const qcDays = quantity / WORKSHOP_CAPACITY.qc_packaging.dailyCapacity;
+  // 1. Tính thời gian cần cho từng công đoạn (cộng thêm tải của các mẻ đang chiếm dụng)
+  const formingCap = WORKSHOP_CAPACITY.forming.dailyCapacity;
+  const formingDays = (quantity + (committed.forming || 0) * 0.3) / formingCap;
 
-  const stageBreakdown: Record<string, number> = {
-    forming: Number(formingDays.toFixed(1)),
-    drying_trimming: Number(dryingDays.toFixed(1)),
-    decorating: Number(decoratingDays.toFixed(1)),
-    glazing: Number(glazingDays.toFixed(1)),
-    firing: Number(firingDays.toFixed(1)),
-    qc_packaging: Number(qcDays.toFixed(1)),
+  const dryingCap = WORKSHOP_CAPACITY.drying_trimming.dailyCapacity;
+  const dryingDays = Math.max(1, (quantity + (committed.drying_trimming || 0) * 0.2) / dryingCap);
+
+  const decoratingCap = WORKSHOP_CAPACITY.decorating.dailyCapacity;
+  const decoratingDays = (quantity + (committed.decorating || 0) * 0.3) / decoratingCap;
+
+  const glazingCap = WORKSHOP_CAPACITY.glazing.dailyCapacity;
+  const glazingDays = (quantity + (committed.glazing || 0) * 0.3) / glazingCap;
+
+  const firingCap = WORKSHOP_CAPACITY.firing.dailyCapacity;
+  const firingDays = Math.max(1, Math.ceil((quantity + (committed.firing || 0) * 0.5) / firingCap));
+
+  const qcCap = WORKSHOP_CAPACITY.qc_packaging.dailyCapacity;
+  const qcDays = (quantity + (committed.qc_packaging || 0) * 0.2) / qcCap;
+
+  const stageBreakdown: Record<string, { daysRequired: number; committedQuantity: number; capacityPerDay: number }> = {
+    forming: {
+      daysRequired: Number(formingDays.toFixed(1)),
+      committedQuantity: committed.forming || 0,
+      capacityPerDay: formingCap,
+    },
+    drying_trimming: {
+      daysRequired: Number(dryingDays.toFixed(1)),
+      committedQuantity: committed.drying_trimming || 0,
+      capacityPerDay: dryingCap,
+    },
+    decorating: {
+      daysRequired: Number(decoratingDays.toFixed(1)),
+      committedQuantity: committed.decorating || 0,
+      capacityPerDay: decoratingCap,
+    },
+    glazing: {
+      daysRequired: Number(glazingDays.toFixed(1)),
+      committedQuantity: committed.glazing || 0,
+      capacityPerDay: glazingCap,
+    },
+    firing: {
+      daysRequired: Number(firingDays.toFixed(1)),
+      committedQuantity: committed.firing || 0,
+      capacityPerDay: firingCap,
+    },
+    qc_packaging: {
+      daysRequired: Number(qcDays.toFixed(1)),
+      committedQuantity: committed.qc_packaging || 0,
+      capacityPerDay: qcCap,
+    },
   };
 
   // 2. Tìm điểm nghẽn lớn nhất
-  let maxStage = "forming";
+  let maxStage: Stage = "forming";
   let maxDays = formingDays;
-  for (const [stg, days] of Object.entries(stageBreakdown)) {
+
+  const entries: [Stage, number][] = [
+    ["forming", formingDays],
+    ["drying_trimming", dryingDays],
+    ["decorating", decoratingDays],
+    ["glazing", glazingDays],
+    ["firing", firingDays],
+    ["qc_packaging", qcDays],
+  ];
+
+  for (const [stg, days] of entries) {
     if (days > maxDays) {
       maxDays = days;
       maxStage = stg;
     }
   }
 
-  // 3. Tổng thời gian sản xuất liên hoàn (sequential pipeline)
-  // Trong thực tế, các công đoạn nối tiếp nhau và có độ gối đầu 30-50% giữa các mẻ
-  const totalSequentialDays = formingDays + dryingDays + decoratingDays + glazingDays + firingDays + qcDays;
-  // Tính độ gối đầu thực tế (lead time)
+  // 3. Tính lead time thực tế liên hoàn
   const estimatedLeadTimeDays = Math.max(
     3,
     Math.ceil(formingDays * 0.7 + dryingDays + decoratingDays * 0.7 + glazingDays * 0.7 + firingDays + qcDays * 0.5)
@@ -135,8 +247,30 @@ export function calculateFeasibility(quantity: number, deadlineDays: number | nu
       stage: maxStage,
       label: STAGE_NAMES_VI[maxStage] || maxStage,
       days: Number(maxDays.toFixed(1)),
-      },
+    },
     stageBreakdown,
     note: `Vượt quá công suất xưởng: Cần tối thiểu ${estimatedLeadTimeDays} ngày để hoàn thành ${quantity} sản phẩm nhưng khách yêu cầu ${deadlineDays} ngày. Cần Quản lý xưởng xem xét và phê duyệt vượt hạn mức.`,
+  };
+}
+
+/**
+ * Detailed Feasibility Analysis for a specific Order ID
+ */
+export async function getOrderFeasibilityAnalysis(orderId: string): Promise<FeasibilityResult & { orderId: string; orderCode: string }> {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId, deletedAt: null },
+  });
+
+  if (!order) {
+    throw new Error("Không tìm thấy đơn hàng");
+  }
+
+  const committed = await getCommittedCapacity();
+  const result = calculateFeasibility(order.quantity, order.deadlineDays, committed);
+
+  return {
+    orderId: order.id,
+    orderCode: `GOM-${order.orderSeq}`,
+    ...result,
   };
 }

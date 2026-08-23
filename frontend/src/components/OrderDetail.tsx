@@ -15,10 +15,11 @@ import {
   Bell,
   Check,
   FileEdit,
-  ShieldCheck,
   RotateCcw,
   UserCheck,
   X,
+  Layers,
+  Box,
 } from "lucide-react";
 import { STAGES, api, type OrderDetail, type StageCode } from "../lib/api";
 import {
@@ -30,6 +31,7 @@ import {
 import ReviewAndEditModal from "./ReviewAndEditModal";
 import StageConfirmModal from "./StageConfirmModal";
 import QcDecisionModal from "./QcDecisionModal";
+import ProductionLogTimeline from "./ProductionLogTimeline";
 
 function getNextStage(current: StageCode): StageCode | null {
   const idx = STAGES.findIndex((s) => s.code === current);
@@ -326,7 +328,7 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
 
           <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
             <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Sparkles className="h-3.5 w-3.5" />
+              <Palette className="h-3.5 w-3.5" />
               Họa tiết
             </span>
             <p className="mt-1 font-bold text-clay-800">{order.pattern || "Không có"}</p>
@@ -384,29 +386,13 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
 
       {/* Audit Trail: Production Logs & Stage Timeline */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Production Logs */}
+        {/* Production Logs with Filterable Timeline */}
         <div className="rounded-2xl border border-clay-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 mb-4">
             <UserCheck className="h-5 w-5 text-clay-600" />
             <h2 className="text-base font-bold text-clay-800">Nhật ký kiểm toán sản xuất (Audit Trail)</h2>
           </div>
-          <div className="mt-4 space-y-3">
-            {order.productionLogs && order.productionLogs.length > 0 ? (
-              order.productionLogs.map((log) => (
-                <div key={log.id} className="rounded-xl border border-clay-100 bg-clay-50/70 p-3 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-clay-800">{log.actor}</span>
-                    <span className="text-[11px] text-clay-400" title={new Date(log.createdAt).toLocaleString("vi-VN")}>
-                      {timeAgo(log.createdAt)}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-clay-600">{log.note || log.action}</p>
-                </div>
-              ))
-            ) : (
-              <p className="text-xs text-clay-400 py-6 text-center">Chưa có nhật ký ghi nhận.</p>
-            )}
-          </div>
+          <ProductionLogTimeline logs={order.productionLogs || []} />
         </div>
 
         {/* Alerts & QC Notes */}

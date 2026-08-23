@@ -22,6 +22,13 @@ app.use(notFoundHandler);
 app.use(ordersErrorHandler);
 app.use(errorHandler);
 
-app.listen(env.PORT, () => {
+import { ensureCapacityConfigSeeded } from "./services/feasibility.service.js";
+
+app.listen(env.PORT, async () => {
+  try {
+    await ensureCapacityConfigSeeded();
+  } catch (err) {
+    console.warn("CapacityConfig seeding skipped:", err);
+  }
   console.log(`Backend listening on http://localhost:${env.PORT}`);
 });

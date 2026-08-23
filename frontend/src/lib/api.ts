@@ -54,13 +54,44 @@ export interface ReworkItem {
   resolvedAt?: string | null;
 }
 
+export type ActionType =
+  | "ORDER_CREATED_READY_FOR_REVIEW"
+  | "ORDER_CREATED_NEEDS_INPUT"
+  | "ORDER_EDITED"
+  | "MANAGER_APPROVED"
+  | "MANAGER_REJECTED"
+  | "FEASIBILITY_OVERRIDDEN"
+  | "STAGE_TRANSITION"
+  | "QC_PASSED"
+  | "QC_FAILED_CRITICAL"
+  | "REWORK_INITIATED"
+  | "SCRAP_RECORDED"
+  | "ORDER_DELETED";
+
+export type ActorType = "USER" | "SYSTEM";
+
 export interface ProductionLogItem {
   id: string;
   orderId: string;
   actor: string;
-  action: string;
+  actorType?: ActorType;
+  action: ActionType | string;
   note: string | null;
   createdAt: string;
+}
+
+export interface FeasibilityAnalysis {
+  orderId: string;
+  orderCode: string;
+  status: FeasibilityStatus;
+  totalDaysRequired: number;
+  bottleneckStage: {
+    stage: StageCode;
+    label: string;
+    days: number;
+  };
+  stageBreakdown: Record<string, { daysRequired: number; committedQuantity: number; capacityPerDay: number }>;
+  note: string;
 }
 
 export interface Order {
@@ -133,6 +164,7 @@ export const api = {
     return request<Order[]>(`/api/orders${qs ? `?${qs}` : ""}`);
   },
   getOrder: (id: string) => request<OrderDetail>(`/api/orders/${id}`),
+  getFeasibility: (id: string) => request<FeasibilityAnalysis>(`/api/orders/${id}/feasibility`),
   createOrder: (rawDescription: string) =>
     request<Order>("/api/orders", {
       method: "POST",

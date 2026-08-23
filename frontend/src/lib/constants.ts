@@ -1,4 +1,4 @@
-import type { FeasibilityStatus, OrderStatus, StageCode } from "./api";
+import type { ActionType, FeasibilityStatus, OrderStatus, StageCode } from "./api";
 
 export const PRODUCT_TYPES_VI: Record<string, string> = {
   vase: "Bình gốm",
@@ -114,4 +114,94 @@ export const STAGE_NAMES_VI: Record<StageCode, string> = {
   glazing: "Tráng men",
   firing: "Nung lò",
   qc_packaging: "QC & Đóng gói",
+};
+
+export const ACTION_TYPE_CONFIG: Record<
+  ActionType,
+  { label: string; bg: string; text: string; border: string; category: "creation" | "review" | "stage" | "qc" | "rework" }
+> = {
+  ORDER_CREATED_READY_FOR_REVIEW: {
+    label: "Tạo đơn & Chờ duyệt",
+    bg: "bg-blue-50",
+    text: "text-blue-800",
+    border: "border-blue-200",
+    category: "creation",
+  },
+  ORDER_CREATED_NEEDS_INPUT: {
+    label: "Tạo đơn (Thiếu thông số)",
+    bg: "bg-amber-50",
+    text: "text-amber-800",
+    border: "border-amber-200",
+    category: "creation",
+  },
+  ORDER_EDITED: {
+    label: "Chỉnh sửa thông số",
+    bg: "bg-indigo-50",
+    text: "text-indigo-800",
+    border: "border-indigo-200",
+    category: "review",
+  },
+  MANAGER_APPROVED: {
+    label: "Quản lý phê duyệt",
+    bg: "bg-emerald-50",
+    text: "text-emerald-800",
+    border: "border-emerald-200",
+    category: "review",
+  },
+  MANAGER_REJECTED: {
+    label: "Quản lý từ chối",
+    bg: "bg-red-50",
+    text: "text-red-800",
+    border: "border-red-200",
+    category: "review",
+  },
+  FEASIBILITY_OVERRIDDEN: {
+    label: "Duyệt vượt hạn mức",
+    bg: "bg-purple-50",
+    text: "text-purple-800",
+    border: "border-purple-200",
+    category: "review",
+  },
+  STAGE_TRANSITION: {
+    label: "Chuyển công đoạn",
+    bg: "bg-terracotta-50",
+    text: "text-terracotta-800",
+    border: "border-terracotta-200",
+    category: "stage",
+  },
+  QC_PASSED: {
+    label: "QC Đạt chuẩn",
+    bg: "bg-emerald-50",
+    text: "text-emerald-800",
+    border: "border-emerald-200",
+    category: "qc",
+  },
+  QC_FAILED_CRITICAL: {
+    label: "QC Cảnh báo lỗi (>10%)",
+    bg: "bg-red-50",
+    text: "text-red-800",
+    border: "border-red-200",
+    category: "qc",
+  },
+  REWORK_INITIATED: {
+    label: "Điều phối làm lại",
+    bg: "bg-amber-50",
+    text: "text-amber-800",
+    border: "border-amber-200",
+    category: "rework",
+  },
+  SCRAP_RECORDED: {
+    label: "Ghi nhận hủy phế phẩm",
+    bg: "bg-rose-50",
+    text: "text-rose-800",
+    border: "border-rose-200",
+    category: "rework",
+  },
+  ORDER_DELETED: {
+    label: "Xóa đơn hàng",
+    bg: "bg-gray-50",
+    text: "text-gray-800",
+    border: "border-gray-200",
+    category: "review",
+  },
 };

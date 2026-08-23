@@ -4,7 +4,7 @@ const API_BASE = "http://localhost:4000/api";
 
 async function main() {
   console.log("==================================================");
-  console.log("      VERIFYING ENHANCED BACKEND PIPELINE APIS    ");
+  console.log("   VERIFYING ENHANCED CERAMICS MES PIPELINE (FULL) ");
   console.log("==================================================\n");
 
   // 1. Create Order via AI
@@ -41,8 +41,21 @@ async function main() {
 
   const orderId = order.id;
 
-  // 2. Edit Order (Human-in-the-loop test)
-  console.log("2. PATCH /api/orders/:id/edit (Editing order parameters)...");
+  // 2. Feasibility Endpoint Check
+  console.log("2. GET /api/orders/:id/feasibility (Detailed Capacity Analysis)...");
+  const feasRes = await fetch(`${API_BASE}/orders/${orderId}/feasibility`);
+  if (!feasRes.ok) {
+    throw new Error(`Failed to get feasibility: ${feasRes.status} ${await feasRes.text()}`);
+  }
+  const feasData = (await feasRes.json()) as any;
+  console.log(`  ✓ Feasibility status: ${feasData.status}`);
+  console.log(`  ✓ Total days required: ${feasData.totalDaysRequired} days`);
+  console.log(`  ✓ Bottleneck stage: ${feasData.bottleneckStage.label} (${feasData.bottleneckStage.days} days)`);
+  console.log(`  ✓ Capacity stages count: ${Object.keys(feasData.stageBreakdown).length}`);
+  console.log();
+
+  // 3. Edit Order (Human-in-the-loop)
+  console.log("3. PATCH /api/orders/:id/edit (Editing order parameters)...");
   const editRes = await fetch(`${API_BASE}/orders/${orderId}/edit`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -58,8 +71,8 @@ async function main() {
   console.log(`  ✓ Updated quantity to: ${edited.quantity}, new clay: ${edited.clayEstimateKg}kg`);
   console.log();
 
-  // 3. Manager Approve Order
-  console.log("3. POST /api/orders/:id/approve (Manager Approval Gate)...");
+  // 4. Manager Approve Order
+  console.log("4. POST /api/orders/:id/approve (Manager Approval Gate)...");
   const approveRes = await fetch(`${API_BASE}/orders/${orderId}/approve`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -75,7 +88,7 @@ async function main() {
   console.log(`  ✓ Order approved! Status: ${approved.status}, currentStage: ${approved.currentStage}`);
   console.log();
 
-  // 4. Advance through stages
+  // 5. Advance through sequential stages
   const stages = [
     "drying_trimming",
     "decorating",
@@ -85,7 +98,7 @@ async function main() {
   ] as const;
 
   for (const nextStage of stages) {
-    console.log(`4. PATCH /api/orders/${orderId}/stage -> Advance to ${nextStage}...`);
+    console.log(`5. PATCH /api/orders/${orderId}/stage -> Advance to ${nextStage}...`);
     const stageRes = await fetch(`${API_BASE}/orders/${orderId}/stage`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -103,8 +116,8 @@ async function main() {
   }
   console.log();
 
-  // 5. Submit QC Failure
-  console.log("5. POST /api/orders/:id/qc-result (Defect rate > 10% -> Critical Alert)...");
+  // 6. Submit QC Failure
+  console.log("6. POST /api/orders/:id/qc-result (Defect rate > 10% -> Critical Alert)...");
   const qcRes = await fetch(`${API_BASE}/orders/${orderId}/qc-result`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -117,8 +130,8 @@ async function main() {
   console.log("  ✓ QC Alert recorded:", qcAlert.severity, qcAlert.message);
   console.log();
 
-  // 6. Test Rework Flow (Move back to Glazing)
-  console.log("6. POST /api/orders/:id/rework (Initiating Rework to glazing)...");
+  // 7. Test Rework Flow (Move back to Glazing)
+  console.log("7. POST /api/orders/:id/rework (Initiating Rework to glazing)...");
   const reworkRes = await fetch(`${API_BASE}/orders/${orderId}/rework`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -135,18 +148,49 @@ async function main() {
   console.log(`  ✓ Rework initiated! Current stage moved back to: ${reworked.currentStage}`);
   console.log();
 
-  // 7. Get Order Details with production logs, reworks, stageLogs
-  console.log("7. GET /api/orders/:id (Detail view with audit trail)...");
+  // 8. Test Scrap Workflow (Create a secondary order and scrap)
+  console.log("8. Testing Scrap Workflow on a second order...");
+  const create2Res = await fetch(`${API_BASE}/orders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      rawDescription: "Làm 50 cái chén men ngọc",
+    }),
+  });
+  const order2 = (await create2Res.json()) as any;
+  await fetch(`${API_BASE}/orders/${order2.id}/approve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note: "Duyệt chén" }),
+  });
+  const scrapRes = await fetch(`${API_BASE}/orders/${order2.id}/scrap`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      scrapQuantity: 5,
+      reason: "5 chén biến dạng trong lò nung không thể sửa chữa",
+    }),
+  });
+  if (!scrapRes.ok) {
+    throw new Error(`Scrap failed: ${scrapRes.status} ${await scrapRes.text()}`);
+  }
+  const scrapped = (await scrapRes.json()) as any;
+  console.log(`  ✓ Scrap recorded: ${scrapped.scrapQuantity} scrapped, ${scrapped.passedQuantity} passed, status: ${scrapped.status}`);
+  console.log();
+
+  // 9. Get Order Details with production logs, reworks, stageLogs
+  console.log("9. GET /api/orders/:id (Detail view with audit trail)...");
   const detailRes = await fetch(`${API_BASE}/orders/${orderId}`);
   const detail = (await detailRes.json()) as any;
   console.log(`  ✓ Stage logs count: ${detail.stageLogs.length}`);
   console.log(`  ✓ Alerts count: ${detail.alerts.length}`);
   console.log(`  ✓ Reworks count: ${detail.reworks.length}`);
   console.log(`  ✓ Production logs count: ${detail.productionLogs.length}`);
+  console.log(`  ✓ Sample Production Log Action: ${detail.productionLogs[0].action} by ${detail.productionLogs[0].actor}`);
   console.log();
 
-  // 8. Soft Delete
-  console.log("8. DELETE /api/orders/:id (Soft-delete test)...");
+  // 10. Soft Delete
+  console.log("10. DELETE /api/orders/:id (Soft-delete test)...");
   const delRes = await fetch(`${API_BASE}/orders/${orderId}`, {
     method: "DELETE",
   });
@@ -155,7 +199,7 @@ async function main() {
   }
 
   console.log("\n==================================================");
-  console.log("      ALL ENHANCED APIS VERIFIED SUCCESSFULLY!    ");
+  console.log("      ALL 10 MES PIPELINE TESTS PASSED 100%!     ");
   console.log("==================================================");
 }
 
