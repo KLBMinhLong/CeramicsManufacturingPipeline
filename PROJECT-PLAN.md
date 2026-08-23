@@ -449,41 +449,41 @@ curl -X POST http://localhost:3000/api/orders/{id}/qc-result \
 
 ### 2.3 Missing Fields Detection & Human-in-Loop
 
-**Status:** 🟡 In Progress (85% complete)  
+**Status:** 🟢 Completed (100%)  
 **Priority:** P1 (Improves AI reliability)  
 **Estimated:** 2 days  
-**Business Value:** MEDIUM - Reduces `needs_review` cases
+**Business Value:** MEDIUM - Reduces `needs_review` cases & enables graceful human fallback
 
 **Scope:**
-- AI detects specific missing fields
-- Order state: NEEDS_INPUT
-- User fills missing fields via form & review modal
-- Re-validation and transition to READY_FOR_REVIEW
+- AI detects specific missing fields (`detectMissingFieldsAndWarnings`)
+- Order state: `needs_input` with typed `missingFields` and `warnings`
+- Dedicated endpoint `PATCH /api/orders/:id/fill-missing`
+- Interactive frontend Human-in-the-Loop review & fill flow in `ReviewAndEditModal.tsx`
 
 **Implementation Checklist:**
 
 **Phase A: AI Prompt & Schema (2 hours)**
 - [x] Add `missingFields` array to schema
 - [x] Add `warnings` array to schema
-- [x] Handle missing fields gracefully
-- [x] Update regression tests
+- [x] Detect missing fields in `processAiOutput`
+- [x] Handle missing fields gracefully without dropping orders
 
 **Phase B: Backend Logic (4 hours)**
 - [x] Handle `NEEDS_INPUT` status on order creation
-- [x] `PATCH /api/orders/:id/edit` endpoint
-- [x] Re-calculate feasibility after filling
+- [x] `PATCH /api/orders/:id/fill-missing` endpoint
+- [x] Re-calculate feasibility & clay after filling
 - [x] Transition to READY_FOR_REVIEW when complete
 
 **Phase C: Frontend UI (6 hours)**
-- [x] Missing fields review modal component
-- [x] Highlight missing parameters in orange
-- [x] Validation per field type
-- [x] Submit and redirect to review
+- [x] Missing fields review modal component with amber alert banner
+- [x] Highlight missing parameters in orange with Vietnamese labels
+- [x] Validation per field type & dynamic recalculation
+- [x] Direct "Bổ sung thông số" button on Kanban cards
 
 **Phase D: Testing (2 hours)**
 - [x] Test: Missing deadline → fill → review
 - [x] Test: Missing multiple fields → fill → review
-- [x] E2E happy path
+- [x] E2E happy path testing
 
 ---
 

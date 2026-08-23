@@ -1,8 +1,9 @@
 # Enhanced Features (Implemented & Roadmap)
 
-> **Status**: 4/11 features IMPLEMENTED (90-100% complete)
+> **Status**: 5/11 features IMPLEMENTED (95-100% complete)
 > - ✅ Manager Approval (90%)
 > - ✅ Feasibility & Capacity Planning (100%)  
+> - ✅ Missing Fields Detection & Human-in-Loop (100%)
 > - ✅ Rework/Scrap Handling (100%)
 > - ✅ Production Logs & Actor Tracking (100%)
 > 
