@@ -3,39 +3,140 @@ import "../styles/global.css";
 
 interface Props {
   title?: string;
+  subtitle?: string;
 }
 
-const { title = "Gốm Thủ Đức — Điều phối sản xuất" } = Astro.props;
+const {
+  title = "Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm",
+  subtitle = "Hệ thống số hóa quy trình sản xuất gốm thủ công & giám sát 6 công đoạn liên hoàn",
+} = Astro.props;
+const currentPath = Astro.url.pathname;
 ---
 
 <!doctype html>
-<html lang="vi">
+<html lang="vi" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm - Kanban 6 công đoạn, trích xuất AI Gemini, cảnh báo Telegram" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4704B'><path d='M12 2a4 4 0 0 0-4 4c0 1.5.8 2.8 2 3.5V11a2 2 0 0 0-2 2v1a5 5 0 0 0 3 4.58V20a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-1.42A5 5 0 0 0 20 14v-1a2 2 0 0 0-2-2v-1.5c1.2-.7 2-2 2-3.5a4 4 0 0 0-4-4h-4zm0 2h4a2 2 0 1 1 0 4h-4a2 2 0 1 1 0-4z'/></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet" />
     <title>{title}</title>
   </head>
-  <body>
-    <header class="border-b border-clay-200 bg-white/80 backdrop-blur sticky top-0 z-10">
-      <div class="mx-auto flex max-w-[1600px] items-center justify-between px-4 py-3 sm:px-6">
-        <div>
-          <a href="/" class="text-lg font-semibold text-clay-700 hover:text-clay-800">
-            Gốm Thủ Đức
+  <body class="min-h-screen flex flex-col">
+    <!-- Top Brand Header -->
+    <header class="sticky top-0 z-30 border-b border-clay-200 bg-white/95 backdrop-blur-md shadow-subtle transition-all">
+      <div class="mx-auto flex max-w-[1680px] items-center justify-between px-4 py-2.5 sm:px-6">
+        {/* Brand identity */}
+        <div class="flex items-center gap-3">
+          <a href="/" class="group flex items-center gap-3">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-terracotta-500 to-terracotta-700 text-white shadow-md shadow-terracotta-500/20 transition group-hover:scale-105">
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 2h8l2 5H6l2-5Z" />
+                <path d="M6 7c0 6 2 13 6 13s6-7 6-13" />
+                <path d="M9 14h6" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-base sm:text-lg font-bold tracking-tight text-clay-900 group-hover:text-terracotta-600 transition">
+                  Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm
+                </span>
+                <span class="hidden xl:inline-flex rounded bg-terracotta-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-terracotta-700">
+                  Xưởng sản xuất
+                </span>
+              </div>
+              <p class="text-xs text-clay-500 hidden sm:block">Điều phối & Giám sát 6 công đoạn vật lý</p>
+            </div>
           </a>
-          <p class="text-sm text-clay-500">Điều phối & giám sát sản xuất</p>
         </div>
-        <a
-          href="https://gomthuduc.vn/"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="text-sm text-clay-500 hover:text-terracotta-500"
-        >
-          gomthuduc.vn ↗
-        </a>
+
+        {/* Navigation Pages in Header */}
+        <nav class="flex items-center gap-1 sm:gap-1.5 rounded-2xl bg-clay-100/90 p-1 text-xs font-bold shadow-inner border border-clay-200/60">
+          <a
+            href="/"
+            class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 transition ${
+              currentPath === "/"
+                ? "bg-terracotta-600 text-white shadow-xs"
+                : "text-clay-700 hover:bg-white/80 hover:text-clay-900"
+            }`}
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 17 12 22 22 17"></polyline>
+              <polyline points="2 12 12 17 22 12"></polyline>
+            </svg>
+            <span class="hidden sm:inline">Chuyền sản xuất</span>
+            <span class="sm:hidden">Chuyền</span>
+          </a>
+
+          <a
+            href="/review"
+            class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 transition ${
+              currentPath.startsWith("/review")
+                ? "bg-blue-600 text-white shadow-xs"
+                : "text-clay-700 hover:bg-white/80 hover:text-blue-900"
+            }`}
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <path d="m9 15 2 2 4-4"></path>
+            </svg>
+            <span class="hidden sm:inline">Chờ Quản lý duyệt</span>
+            <span class="sm:hidden">Duyệt</span>
+          </a>
+
+          <a
+            href="/archive"
+            class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 transition ${
+              currentPath.startsWith("/archive")
+                ? "bg-clay-800 text-white shadow-xs"
+                : "text-clay-700 hover:bg-white/80 hover:text-clay-900"
+            }`}
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="20" height="5" x="2" y="3" rx="1"></rect>
+              <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path>
+              <path d="M10 12h4"></path>
+            </svg>
+            <span class="hidden sm:inline">Kho Lưu trữ & Báo cáo</span>
+            <span class="sm:hidden">Lưu trữ</span>
+          </a>
+        </nav>
+
+        {/* Status badges */}
+        <div class="hidden lg:flex items-center gap-3">
+          <div class="flex items-center gap-2 rounded-full border border-clay-200 bg-clay-50 px-3 py-1 text-xs text-clay-600">
+            <span class="relative flex h-2 w-2">
+              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+            </span>
+            <span class="font-medium">Chuyền trực tuyến</span>
+          </div>
+        </div>
       </div>
     </header>
-    <main class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
+
+    <!-- Main Content Container -->
+    <main class="mx-auto w-full max-w-[1680px] flex-1 px-4 py-6 sm:px-6">
       <slot />
     </main>
+
+    <!-- Subtle Brand Footer -->
+    <footer class="mt-auto border-t border-clay-200 bg-white/70 py-4 text-center text-xs text-clay-500">
+      <div class="mx-auto flex max-w-[1680px] flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6">
+        <p>© 2026 Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm · Quản lý điều phối sản xuất</p>
+        <div class="flex items-center gap-4 text-clay-400">
+          <span>Gemini AI 3.7 Flash</span>
+          <span>•</span>
+          <span>Telegram Bot Alert</span>
+          <span>•</span>
+          <span>Kanban 6 Công đoạn</span>
+        </div>
+      </div>
+    </footer>
   </body>
 </html>

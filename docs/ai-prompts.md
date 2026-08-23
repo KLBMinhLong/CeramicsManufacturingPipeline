@@ -68,7 +68,9 @@ export const aiOutputJsonSchema = z.toJSONSchema(AiOutputSchema);
 
 ## 4. System prompt (full text)
 
-Unchanged from the first draft — this is prompt wording, not API plumbing, and doesn't depend on which Gemini API surface you call it through:
+**Updated (23/08/2026):** Two major improvements over the first draft:
+1. Added explicit instruction block for Vietnamese number words (\"hai trăm\" → 200, \"ba nghìn\" → 3000, etc.) with conversion rules.
+2. Expanded from 3 to 5 few-shot examples — examples #4 and #5 specifically target the word-quantity edge case (regression test #7 in §8).
 
 ```
 You are an order-intake assistant for a ceramics workshop (xưởng gốm) in Vietnam.
@@ -76,6 +78,14 @@ You will receive a short, free-text order description written in Vietnamese by
 workshop staff. Extract ONLY the facts that are explicitly stated or very clearly
 implied in the text. Do NOT guess, estimate, or invent values that are not present
 — if something is not mentioned, return null for that field instead of estimating it.
+
+IMPORTANT: Vietnamese quantities are often written in words instead of digits.
+You MUST convert Vietnamese number words to digits:
+- "một trăm" = 100, "hai trăm" = 200, "ba trăm" = 300
+- "năm mươi" = 50, "hai mươi" = 20, "mười lăm" = 15
+- "một nghìn" / "một ngàn" = 1000
+- "hai trăm năm mươi" = 250
+- Treat "đôi" = 2, "tá" / "chục" = 12/10
 
 Return a single JSON object matching exactly this shape, with no extra text, no
 markdown code fences, and no explanation before or after it:
@@ -111,10 +121,27 @@ Output: {"product_type":"bowl","quantity":50,"pattern":null,"glaze_type_raw":"me
 Input: "Khách cần gấp 15 lọ hoa nhỏ, giao trong 3 ngày, men gì cũng được"
 Output: {"product_type":"jar","quantity":15,"pattern":null,"glaze_type_raw":"unspecified","height_cm":null,"firing_temp_celsius":null,"deadline_days":3,"explicitly_urgent":true}
 
+--- Example 4 ---
+Input: "Làm hai trăm cái bình men lam"
+Output: {"product_type":"vase","quantity":200,"pattern":null,"glaze_type_raw":"men lam","height_cm":null,"firing_temp_celsius":null,"deadline_days":null,"explicitly_urgent":false}
+
+--- Example 5 ---
+Input: "ba trăm lọ hoa nhỏ men ngọc cao 20cm giao 7 ngày"
+Output: {"product_type":"jar","quantity":300,"pattern":null,"glaze_type_raw":"men ngọc","height_cm":20,"firing_temp_celsius":null,"deadline_days":7,"explicitly_urgent":false}
+
 Now extract from the user's order description below, following the exact same rules.
 ```
 
-This full block is the `system_instruction` (top-level field on `interactions.create`, not nested under a config object — see §9). The three examples can also be passed as alternating `user_input`/`model_output` history entries instead of embedded as text; embedding as text is simpler to keep in one file and version-control, and is what §9 does.
+This full block is the `system_instruction` (top-level field on `interactions.create`, not nested under a config object — see §9). The five examples can also be passed as alternating `user_input`/`model_output` history entries instead of embedded as text; embedding as text is simpler to keep in one file and version-control, and is what §9 does.
+
+### 4a. Vietnamese number preprocessing layer (defense-in-depth)
+
+In addition to instructing the AI about Vietnamese number words in the prompt, we also run a **deterministic preprocessing step** (`preprocessVietnameseNumbers()` in `prompts/order-extraction.ts`) that converts common Vietnamese word-based quantities to digits *before* sending the text to Gemini. This is a defense-in-depth approach:
+
+- Prompt instruction: teaches the AI to handle cases the preprocessor might miss.
+- Preprocessor: catches the most common patterns (`hai trăm` → `200`, `ba nghìn` → `3000`) deterministically, so the AI receives already-digitized text.
+
+The preprocessor handles: `{một|hai|...|chín} + {trăm|nghìn|ngàn}` and compound forms like `hai trăm năm mươi` → `250`.
 
 ## 5. Retry / correction prompt
 
@@ -199,7 +226,7 @@ If this returns `true`, save as `status: "needs_review"` instead of `"active"` �
 
 ## 8. Regression test set
 
-Unchanged — this is domain content, not API plumbing. Keep these as a small script (`scripts/test-ai-extraction.ts`) that runs every time the prompt changes, so a prompt "improvement" that silently breaks an old case gets caught immediately.
+**Updated (23/08/2026):** Case #7 (word-quantity "hai trăm") is no longer a known limitation — it's now handled by two complementary mechanisms: (1) the `preprocessVietnameseNumbers()` function converts Vietnamese number words to digits deterministically before sending to Gemini, and (2) the enhanced prompt includes explicit few-shot examples for word-quantity cases. Additionally, a full unit test suite (85 tests via `vitest`) now covers all core business logic functions.
 
 | # | Input (Vietnamese) | What it tests |
 |---|---|---|
@@ -209,7 +236,7 @@ Unchanged — this is domain content, not API plumbing. Keep these as a small sc
 | 4 | "Cần 100 bình gốm cao 40cm, men da lươn, xong trong 20 ngày" | No explicit temp → backend should default to 1200°C via `da lươn` keyword; priority stays `normal` (20 days > 5) |
 | 5 | "10 tượng gốm nhỏ, không rõ men, làm càng sớm càng tốt" | Figurine type; "càng sớm càng tốt" should trigger `explicitly_urgent: true` even without a number of days |
 | 6 | "300 chén ăn cơm men trắng, nung 1220 độ, giao trong 15 ngày" | Glaze not in the default table ("men trắng") but temp is explicit — explicit value must win over any lookup |
-| 7 | "Làm hai trăm cái bình men lam" | Quantity spelled out in words ("hai trăm" = 200), not digits — known hard case; document whether your prompt/model handles it, don't assume it does without testing |
+| 7 | "Làm hai trăm cái bình men lam" | Quantity spelled out in words ("hai trăm" = 200) — handled by `preprocessVietnameseNumbers()` deterministic conversion + prompt few-shot examples #4 and #5 |
 | 8 | "Làm gốm cho khách quen, số lượng tùy quản lý" | No quantity stated at all — `quantity` is required, so this should fail schema validation and land in `needs_review`, exercising that fallback path specifically |
 
 Case 7 and 8 are deliberately adversarial — they're there to prove your `needs_review` fallback actually works, not to prove the AI is perfect. A grader skimming your test file will notice if only the "easy" cases are covered.

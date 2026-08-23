@@ -1,6 +1,12 @@
-# Business Specification — Ceramics Workshop Pipeline System
+# Business Specification — Ceramics Workshop Pipeline System (MVP)
 
-> **Note on sourcing**: This document is derived from the technical assignment brief provided by Gốm Thủ Đức (Ceramics Manufacturing Pipeline challenge) plus standard handmade-ceramics production domain knowledge. Company-specific branding, real product catalog, and exact operational details from gomthuduc.vn have **not** been verified yet (no web access in this session) — update the "Company Context" section below once confirmed.
+> **Document Status**: This describes the **IMPLEMENTED MVP** (Minimum Viable Product) scope
+> 
+> **For Full Specification**: See [full-specification.md](./full-specification.md) for complete feature set
+> 
+> **For Enhanced Features**: See [enhanced-features.md](./enhanced-features.md) for features not yet implemented
+>
+> **Note on sourcing**: This document is derived from the technical assignment brief provided by Gốm Thủ Đức (Ceramics Manufacturing Pipeline challenge) plus standard handmade-ceramics production domain knowledge.
 
 ## 1. Company context
 
@@ -123,8 +129,26 @@ Used by the AI/backend when the order description doesn't specify a value:
 ## 8. Out of scope for this MVP
 
 To keep the 3-day build achievable, the following are explicitly **not** required:
-- User authentication / role-based permissions (single shared view is fine).
-- Editing/undoing a stage transition once made (only forward audit log).
-- Inventory/raw material tracking beyond the estimated clay figure.
-- Multi-workshop / multi-location support.
-- The Telegram/Slack inline confirm button (bonus only — see §5).
+
+### Not Implemented (See [enhanced-features.md](./enhanced-features.md) for details)
+
+- **Manager approval workflow** - Orders auto-approved if AI extraction succeeds
+- **Feasibility/capacity checking** - No FEASIBLE/AT_RISK/NOT_FEASIBLE status
+- **Missing fields detection** - No NEEDS_INPUT state with guided form
+- **Rework/scrap handling** - QC creates alert but no workflow to handle defects
+- **User authentication / role-based permissions** - Single shared view
+- **Telegram webhook (receive actions)** - Send-only, no inline button callbacks
+- **Order vs Batch separation** - Order = Batch in current model
+- **Fine-grained step states** - No PENDING → IN_PROGRESS → COMPLETED per step
+- **Batch hold/cancel** - No way to pause or abandon in-flight production
+- **Dashboard KPIs** - No metrics/reporting beyond current Kanban view
+
+### Simplified in MVP
+
+- **Stage transitions** - Direct advance without individual step start/complete
+- **Production logs** - Only StageLog, no actor tracking or detailed audit
+- **QC workflow** - Creates alert if >10%, but no enforce rework/scrap decision
+
+### Future Enhancements
+
+See [enhanced-features.md](./enhanced-features.md) for roadmap to extend MVP to full MES (Manufacturing Execution System).

@@ -1,6 +1,11 @@
-# Technical Architecture — Ceramics Workshop Pipeline System
+# Technical Architecture — Ceramics Workshop Pipeline System (MVP)
 
-> Companion document to `business-spec.md`. That file defines **what** the system does; this one defines **how** it's built — repo layout, database schema, API contracts, and integration details.
+> **Document Status**: This describes the **IMPLEMENTED MVP** architecture
+> 
+> **Companion documents**: 
+> - [business-spec.md](./business-spec.md) defines **what** the system does (nghiệp vụ)
+> - [enhanced-features.md](./enhanced-features.md) defines features not yet implemented
+> - This file defines **how** the MVP is built — repo layout, database schema, API contracts, and integration details
 
 ## 1. Stack summary
 
@@ -333,15 +338,18 @@ npm install
 npm run dev         # http://localhost:4321
 ```
 
-## 12. Assumptions made in this document
+## 12. Assumptions made in this document (MVP Scope)
 
 - **Backend framework**: Express (not Fastify) — larger ecosystem, more tutorials/AI-assistant familiarity, fine for this scope.
 - **ORM**: Prisma — good TypeScript ergonomics and migration workflow.
 - **Database**: Postgres via Docker (`docker-compose.yml` at repo root), not a hosted free tier — simplest for local dev and for a grader to spin up with zero signup.
-- **No authentication**: single shared view, per `business-spec.md` §8.
-- **Forward-only stage transitions**: no rework/backward flow in MVP.
+- **No authentication**: single shared view, per `business-spec.md` §8. For role-based auth, see [enhanced-features.md §5](./enhanced-features.md#5-user-management--role-based-authorization).
+- **Forward-only stage transitions**: no rework/backward flow in MVP. For rework handling, see [enhanced-features.md §4](./enhanced-features.md#4-rework--scrap-handling).
 - **Single shared Telegram group**: no per-order chat threads.
 - **Order deletion is soft** (`deletedAt`), never a hard `DELETE FROM`.
 - **Local-only run for demo**: deployment (e.g. Railway/Render for backend, Vercel for frontend) is a nice-to-have, not required for grading — the brief asks for a repo + README + video, not a live URL.
+- **Order = Batch**: current model combines business request and production unit into one entity. For separation, see [enhanced-features.md §8](./enhanced-features.md#8-order-vs-batch-separation).
+- **Auto-approval**: orders with valid AI extraction immediately enter production. For manager review, see [enhanced-features.md §1](./enhanced-features.md#1-manager-review--approval-workflow).
+- **No capacity planning**: orders accepted regardless of workshop capacity. For feasibility checking, see [enhanced-features.md §2](./enhanced-features.md#2-feasibility--capacity-planning).
 
 Adjust any of these and update this file if your implementation diverges — keep it as the source of truth while building.

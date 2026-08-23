@@ -114,20 +114,80 @@ function checkFields(
   return errors;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runCaseWithRetry(
+  input: string,
+  expectStatus: "active" | "needs_review",
+  maxRetries = 3,
+  baseDelay = 15000
+): ReturnType<typeof extractOrderInfo> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const result = await extractOrderInfo(input);
+      if (
+        result.status === "needs_review" &&
+        expectStatus === "active" &&
+        result.aiRawResponse &&
+        typeof result.aiRawResponse === "object" &&
+        "error" in (result.aiRawResponse as Record<string, unknown>)
+      ) {
+        const errStr = String((result.aiRawResponse as Record<string, unknown>).error);
+        const isTransient =
+          errStr.includes("503") ||
+          errStr.includes("429") ||
+          errStr.includes("RESOURCE_EXHAUSTED") ||
+          errStr.includes("UNAVAILABLE");
+        if (isTransient && attempt < maxRetries) {
+          const delay = baseDelay * (attempt + 1);
+          console.log(`   ⏳ Transient API error (503/429), waiting ${delay / 1000}s before retry (attempt ${attempt + 1}/${maxRetries})…`);
+          await sleep(delay);
+          continue;
+        }
+      }
+      return result;
+    } catch (err: unknown) {
+      const isRateLimit =
+        err instanceof Error &&
+        (err.message.includes("429") || err.message.includes("503") || err.message.includes("RESOURCE_EXHAUSTED") || err.message.includes("UNAVAILABLE"));
+      if (isRateLimit && attempt < maxRetries) {
+        const delay = baseDelay * (attempt + 1);
+        console.log(`   ⏳ Rate limited, waiting ${delay / 1000}s before retry (attempt ${attempt + 1}/${maxRetries})…`);
+        await sleep(delay);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error("Unreachable");
+}
+
 async function main() {
   console.log("═══════════════════════════════════════════════════════════════");
   console.log("  AI Extraction Regression Tests — 8 cases (ai-prompts.md §8)");
+  console.log("  Free tier: 5 req/min — adding 15s delay between cases");
   console.log("═══════════════════════════════════════════════════════════════\n");
 
   let passed = 0;
   let failed = 0;
+  const DELAY_BETWEEN_CASES = 15_000; // 15 seconds
 
-  for (const c of CASES) {
+  for (let i = 0; i < CASES.length; i++) {
+    const c = CASES[i]!;
+
+    // Add delay between cases (skip before first case)
+    if (i > 0) {
+      console.log(`   ⏳ Waiting ${DELAY_BETWEEN_CASES / 1000}s (rate limit)…\n`);
+      await sleep(DELAY_BETWEEN_CASES);
+    }
+
     console.log(`── Case #${c.id}: ${c.note} ──`);
     console.log(`   Input: "${c.input.slice(0, 70)}${c.input.length > 70 ? "…" : ""}"`);
 
     try {
-      const result = await extractOrderInfo(c.input);
+      const result = await runCaseWithRetry(c.input, c.expectStatus);
       console.log(`   Status: ${result.status} (expected: ${c.expectStatus})`);
 
       const statusOk = result.status === c.expectStatus;
@@ -175,3 +235,4 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+
