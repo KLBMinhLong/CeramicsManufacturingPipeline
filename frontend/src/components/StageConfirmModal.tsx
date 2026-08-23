@@ -137,5 +137,6 @@ export default function StageConfirmModal({
         </form>
       </div>
     </div>
+  </div>
   );
 }
