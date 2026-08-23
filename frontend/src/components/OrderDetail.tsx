@@ -9,16 +9,31 @@ import {
   AlertOctagon,
   Flame,
   Scale,
-  Box,
   Clock,
   Palette,
   Ruler,
-  History,
   Bell,
-  Sparkles,
   Check,
+  FileEdit,
+  RotateCcw,
+  UserCheck,
+  X,
+  Layers,
+  Box,
 } from "lucide-react";
 import { STAGES, api, type OrderDetail, type StageCode } from "../lib/api";
+import {
+  FEASIBILITY_CONFIG,
+  getProductTypeVi,
+  getGlazeTypeVi,
+  ORDER_STATUS_CONFIG,
+  STAGE_NAMES_VI,
+} from "../lib/constants";
+import ReviewAndEditModal from "./ReviewAndEditModal";
+import StageConfirmModal from "./StageConfirmModal";
+import QcDecisionModal from "./QcDecisionModal";
+import ProductionLogTimeline from "./ProductionLogTimeline";
+import FeasibilityDetailModal from "./FeasibilityDetailModal";
 
 function getNextStage(current: StageCode): StageCode | null {
   const idx = STAGES.findIndex((s) => s.code === current);
@@ -30,7 +45,6 @@ function getStageIndex(code: StageCode): number {
   return STAGES.findIndex((s) => s.code === code);
 }
 
-/** Relative time label in Vietnamese */
 function timeAgo(dateStr: string): string {
   const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
   if (seconds < 60) return "vừa xong";
@@ -46,9 +60,13 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [qcCount, setQcCount] = useState<number>(0);
-  const [qcMessage, setQcMessage] = useState<{ text: string; critical: boolean } | null>(null);
+
+  // Modals
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [isQcModalOpen, setIsQcModalOpen] = useState(false);
+  const [isFeasibilityModalOpen, setIsFeasibilityModalOpen] = useState(false);
+  const [qcFeedback, setQcFeedback] = useState<{ text: string; critical: boolean } | null>(null);
 
   const id = propId || (typeof window !== "undefined" ? window.location.pathname.split("/").filter(Boolean).pop() || "" : "");
 
@@ -69,71 +87,24 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
     fetchDetail();
   }, [id]);
 
-  const handleAdvance = async () => {
-    if (!order) return;
-    const next = getNextStage(order.currentStage);
-    if (!next) return;
-    try {
-      setActionLoading(true);
-      await api.advanceStage(order.id, next);
-      await fetchDetail();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Không thể chuyển công đoạn");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleQcSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!order) return;
-    try {
-      setActionLoading(true);
-      setQcMessage(null);
-      const alertRes = await api.submitQc(order.id, Number(qcCount));
-      if (alertRes && alertRes.severity === "critical") {
-        setQcMessage({
-          text: `Đã ghi nhận ${alertRes.defectCount} sản phẩm lỗi (${((alertRes.defectRate ?? 0) * 100).toFixed(0)}%) — Đã phát cảnh báo khẩn cấp Telegram!`,
-          critical: true,
-        });
-      } else {
-        setQcMessage({
-          text: `Đã ghi nhận ${qcCount} sản phẩm lỗi (dưới ngưỡng 10%). Đã thông báo Telegram.`,
-          critical: false,
-        });
-      }
-      await fetchDetail();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Lỗi ghi nhận QC");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   const handleDelete = async () => {
-    if (!confirm("Bạn có chắc chắn muốn xóa đơn hàng này? (Xóa mềm)")) return;
+    if (!confirm("Bạn có chắc chắn muốn xóa đơn hàng này? (Xóa mềm và lưu vết)")) return;
     try {
-      setActionLoading(true);
       await api.deleteOrder(id);
       window.location.href = "/";
     } catch (err) {
       alert(err instanceof Error ? err.message : "Không thể xóa đơn hàng");
-      setActionLoading(false);
     }
   };
 
-  // ---------------------
-  // Loading / Error states
-  // ---------------------
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
-        <div className="h-8 w-48 rounded bg-clay-200" />
-        <div className="h-32 rounded-xl bg-clay-100" />
-        <div className="h-16 rounded-xl bg-clay-100" />
+        <div className="h-8 w-48 rounded-xl bg-clay-200" />
+        <div className="h-40 rounded-2xl bg-clay-100" />
         <div className="grid grid-cols-2 gap-6">
-          <div className="h-48 rounded-xl bg-clay-100" />
-          <div className="h-48 rounded-xl bg-clay-100" />
+          <div className="h-56 rounded-2xl bg-clay-100" />
+          <div className="h-56 rounded-2xl bg-clay-100" />
         </div>
       </div>
     );
@@ -141,11 +112,11 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
 
   if (error || !order) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-700 shadow-sm">
+      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-700 shadow-sm">
         <p className="font-medium">Lỗi: {error ?? "Không tìm thấy đơn hàng"}</p>
-        <a href="/" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-terracotta-500 hover:underline">
+        <a href="/" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-terracotta-500 hover:underline">
           <ArrowLeft className="h-4 w-4" />
-          <span>Quay lại bảng Kanban</span>
+          <span>Quay lại bảng điều phối</span>
         </a>
       </div>
     );
@@ -153,322 +124,317 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
 
   const nextStage = getNextStage(order.currentStage);
   const currentStageIdx = getStageIndex(order.currentStage);
+  const statusConfig = ORDER_STATUS_CONFIG[order.status] || ORDER_STATUS_CONFIG.in_production;
+  const feasibility = order.feasibilityStatus ? FEASIBILITY_CONFIG[order.feasibilityStatus] : null;
 
   return (
-    <div className="space-y-6">
-      {/* Top navigation & action bar */}
+    <div className="space-y-6 animate-fade-in">
+      {/* Top action bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <a href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta-500 transition hover:text-terracotta-600">
+        <a href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-terracotta-600 hover:text-terracotta-700 transition">
           <ArrowLeft className="h-4 w-4" />
-          <span>Quay lại bảng Kanban</span>
+          <span>Quay lại bảng điều phối</span>
         </a>
+
         <div className="flex items-center gap-2">
-          {nextStage && order.status === "active" && (
+          {/* Review / Edit Button */}
+          <button
+            type="button"
+            onClick={() => setIsReviewModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-clay-300 bg-white px-3.5 py-2 text-xs font-bold text-clay-700 hover:bg-clay-50 transition shadow-xs"
+          >
+            <FileEdit className="h-3.5 w-3.5 text-clay-500" />
+            <span>Sửa / Kiểm duyệt</span>
+          </button>
+
+          {/* Advance stage button */}
+          {nextStage && (order.status === "in_production" || order.status === "approved" || order.status === "active") && (
             <button
               type="button"
-              disabled={actionLoading}
-              onClick={handleAdvance}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-terracotta-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-terracotta-600 disabled:opacity-50"
+              onClick={() => setIsConfirmModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta-500 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-terracotta-600 transition"
             >
-              <span>Chuyển sang: {STAGES.find((s) => s.code === nextStage)?.label}</span>
+              <span>Chuyển sang: {STAGE_NAMES_VI[nextStage]}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           )}
+
+          {/* QC Button (if at qc_packaging stage) */}
+          {order.currentStage === "qc_packaging" && (
+            <button
+              type="button"
+              onClick={() => setIsQcModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 transition shadow-xs"
+            >
+              <ClipboardCheck className="h-4 w-4 text-amber-700" />
+              <span>Ghi nhận QC</span>
+            </button>
+          )}
+
+          {/* Soft Delete */}
           <button
             type="button"
-            disabled={actionLoading}
             onClick={handleDelete}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 transition"
           >
             <Trash2 className="h-4 w-4" />
-            <span>Xóa đơn</span>
+            <span>Xóa</span>
           </button>
         </div>
       </div>
 
+      {/* QC feedback alert */}
+      {qcFeedback && (
+        <div
+          className={`flex items-center justify-between rounded-2xl p-4 text-sm animate-fade-in ${
+            qcFeedback.critical
+              ? "border border-red-300 bg-red-50 text-red-900 shadow-sm"
+              : "border border-emerald-300 bg-emerald-50 text-emerald-900 shadow-sm"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {qcFeedback.critical ? (
+              <AlertOctagon className="h-5 w-5 text-red-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+            )}
+            <span className="font-semibold">{qcFeedback.text}</span>
+          </div>
+          <button type="button" onClick={() => setQcFeedback(null)} className="text-clay-400 hover:text-clay-700">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Main Details Card */}
-      <div className="overflow-hidden rounded-xl border border-clay-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-clay-200 bg-white shadow-card">
         <div className="border-b border-clay-200 bg-clay-50/70 px-6 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-clay-800">#{order.orderCode}</h1>
+              <h1 className="text-2xl font-bold text-clay-900">#{order.orderCode}</h1>
               {order.priority === "urgent" && (
-                <span className="rounded-full bg-terracotta-500 px-2.5 py-0.5 text-xs font-semibold text-white animate-pulse">
+                <span className="rounded bg-terracotta-500 px-2.5 py-0.5 text-xs font-bold uppercase text-white animate-pulse">
                   Ưu tiên GẤP
                 </span>
               )}
-              {order.status === "needs_review" ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-300">
-                  <AlertTriangle className="h-3 w-3" />
-                  Cần kiểm tra lại (AI)
-                </span>
-              ) : order.status === "completed" ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Đã hoàn thành
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Hoạt động
-                </span>
-              )}
+              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold border ${statusConfig.bg} ${statusConfig.border} ${statusConfig.text}`}>
+                {statusConfig.label}
+              </span>
             </div>
             <div className="text-right text-xs text-clay-500">
               Tạo lúc: {new Date(order.createdAt).toLocaleString("vi-VN")}
             </div>
           </div>
-          <p className="mt-2 text-xs italic text-clay-600">
+
+          <p className="mt-2 text-xs italic text-clay-600 bg-white/80 p-3 rounded-xl border border-clay-200/60">
             &ldquo;{order.rawDescription}&rdquo;
           </p>
-        </div>
 
-        {/* ─── Stage Progress Bar ─── */}
-        <div className="border-b border-clay-200 px-6 py-5">
-          <div className="flex items-center gap-1">
-            {STAGES.map((stage, idx) => {
-              const isDone = idx < currentStageIdx;
-              const isCurrent = idx === currentStageIdx;
-              const isFuture = idx > currentStageIdx;
-
-              return (
-                <div key={stage.code} className="flex flex-1 items-center">
-                  {/* Step circle + label */}
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-300 ${
-                        isDone
-                          ? "border-emerald-500 bg-emerald-500 text-white"
-                          : isCurrent
-                            ? "border-terracotta-500 bg-terracotta-500 text-white ring-4 ring-terracotta-500/20"
-                            : "border-clay-300 bg-white text-clay-400"
-                      }`}
-                    >
-                      {isDone ? <Check className="h-4 w-4" /> : idx + 1}
-                    </div>
-                    <span
-                      className={`max-w-[80px] text-center text-[10px] leading-tight ${
-                        isDone
-                          ? "font-medium text-emerald-700"
-                          : isCurrent
-                            ? "font-semibold text-terracotta-600"
-                            : "text-clay-400"
-                      }`}
-                    >
-                      {stage.label}
-                    </span>
-                  </div>
-
-                  {/* Connector line between steps */}
-                  {idx < STAGES.length - 1 && (
-                    <div
-                      className={`mx-1 h-0.5 flex-1 rounded transition-all duration-300 ${
-                        isDone ? "bg-emerald-500" : "bg-clay-200"
-                      }`}
-                    />
-                  )}
+          {/* Feasibility pill */}
+          {feasibility && (
+            <div className={`mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl p-3 text-xs border ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}>
+              <div className="flex items-start gap-2.5">
+                {order.feasibilityStatus === "feasible" ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : order.feasibilityStatus === "at_risk" ? (
+                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertOctagon className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <span className="font-bold">Đánh giá khả năng đáp ứng: {feasibility.label}</span>
+                  <p className="mt-0.5 opacity-90">{order.feasibilityNote || feasibility.desc}</p>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Specifications Grid */}
-        <div className="grid grid-cols-2 gap-4 p-6 sm:grid-cols-3 lg:grid-cols-4">
-          <div className="rounded-lg bg-clay-50 p-3 transition hover:shadow-sm">
-            <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Box className="h-3 w-3" />
-              Loại sản phẩm
-            </span>
-            <p className="mt-1 font-semibold capitalize text-clay-800">{order.productType}</p>
-          </div>
-          <div className="rounded-lg bg-clay-50 p-3 transition hover:shadow-sm">
-            <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Scale className="h-3 w-3" />
-              Số lượng
-            </span>
-            <p className="mt-1 font-semibold text-clay-800">{order.quantity} sản phẩm</p>
-          </div>
-          <div className="rounded-lg bg-clay-50 p-3 transition hover:shadow-sm">
-            <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Palette className="h-3 w-3" />
-              Loại men
-            </span>
-            <p className="mt-1 font-semibold capitalize text-clay-800">{order.glazeType}</p>
-          </div>
-          <div className="rounded-lg bg-clay-50 p-3 transition hover:shadow-sm">
-            <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Flame className="h-3 w-3" />
-              Nhiệt độ nung
-            </span>
-            <p className="mt-1 font-semibold text-clay-800">{order.firingTempCelsius}°C</p>
-          </div>
-          <div className="rounded-lg bg-clay-50 p-3 transition hover:shadow-sm">
-            <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Sparkles className="h-3 w-3" />
-              Họa tiết
-            </span>
-            <p className="mt-1 font-semibold text-clay-800">{order.pattern || "Không có"}</p>
-          </div>
-          <div className="rounded-lg bg-clay-50 p-3 transition hover:shadow-sm">
-            <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Ruler className="h-3 w-3" />
-              Chiều cao
-            </span>
-            <p className="mt-1 font-semibold text-clay-800">{order.heightCm ? `${order.heightCm} cm` : "—"}</p>
-          </div>
-          <div className="rounded-lg bg-clay-50 p-3 transition hover:shadow-sm">
-            <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Scale className="h-3 w-3" />
-              Ước tính đất sét
-            </span>
-            <p className="mt-1 font-semibold text-clay-800">{order.clayEstimateKg} kg</p>
-          </div>
-          <div className="rounded-lg bg-clay-50 p-3 transition hover:shadow-sm">
-            <span className="flex items-center gap-1 text-xs text-clay-500">
-              <Clock className="h-3 w-3" />
-              Hạn hoàn thành
-            </span>
-            <p className="mt-1 font-semibold text-clay-800">{order.deadlineDays ? `${order.deadlineDays} ngày` : "—"}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* QC Defect Logging (if in qc_packaging stage) */}
-      {order.currentStage === "qc_packaging" && order.status === "active" && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-5 w-5 text-amber-700" />
-            <h2 className="text-base font-semibold text-clay-800">Kiểm định chất lượng và đóng gói (QC)</h2>
-          </div>
-          <p className="mt-1 text-xs text-clay-600">
-            Ghi nhận số sản phẩm hỏng hoặc lỗi sau khi nung. Nếu tỷ lệ lỗi vượt quá 10% ({Math.ceil(order.quantity * 0.1)} cái), hệ thống sẽ gửi cảnh báo khẩn cấp đến Telegram xưởng.
-          </p>
-          <form onSubmit={handleQcSubmit} className="mt-4 flex flex-wrap items-end gap-4">
-            <div>
-              <label className="block text-xs font-medium text-clay-700">Số lượng sản phẩm lỗi</label>
-              <input
-                type="number"
-                min="0"
-                max={order.quantity}
-                value={qcCount}
-                onChange={(e) => setQcCount(Math.max(0, parseInt(e.target.value) || 0))}
-                className="mt-1 w-36 rounded-md border border-clay-300 px-3 py-1.5 text-sm focus:border-terracotta-500 focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
-                disabled={actionLoading}
-              />
-              {qcCount > 0 && (
-                <span className="mt-1 block text-xs text-clay-500">
-                  Tỷ lệ lỗi: {((qcCount / order.quantity) * 100).toFixed(1)}%
-                  {qcCount / order.quantity > 0.1 && (
-                    <strong className="ml-1 text-red-600">(Vượt ngưỡng 10%!)</strong>
-                  )}
-                </span>
-              )}
-            </div>
-            <button
-              type="submit"
-              disabled={actionLoading}
-              className="inline-flex items-center gap-1.5 rounded-md bg-terracotta-500 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-terracotta-600 disabled:opacity-50 transition"
-            >
-              <ClipboardCheck className="h-4 w-4" />
-              <span>{actionLoading ? "Đang lưu…" : "Ghi nhận kết quả QC"}</span>
-            </button>
-          </form>
-          {qcMessage && (
-            <div
-              className={`mt-3 flex items-center gap-2 rounded-lg p-3 text-sm font-medium ${
-                qcMessage.critical
-                  ? "border border-red-300 bg-red-50 text-red-700"
-                  : "border border-emerald-300 bg-emerald-50 text-emerald-700"
-              }`}
-            >
-              {qcMessage.critical ? (
-                <AlertOctagon className="h-4 w-4 shrink-0 text-red-600" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              )}
-              <span>{qcMessage.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFeasibilityModalOpen(true)}
+                className="shrink-0 rounded-lg bg-white/80 hover:bg-white px-3 py-1.5 font-bold shadow-xs border border-clay-300/60 transition text-clay-800"
+              >
+                Xem phân tích công suất &rarr;
+              </button>
             </div>
           )}
         </div>
-      )}
 
-      {/* Production Stage History & Alerts — side by side */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Timeline */}
-        <div className="rounded-xl border border-clay-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-clay-600" />
-            <h2 className="text-base font-semibold text-clay-800">Lịch sử quy trình sản xuất</h2>
-          </div>
-          <div className="mt-4">
-            {order.stageLogs && order.stageLogs.length > 0 ? (
-              <div className="relative border-l-2 border-clay-200 pl-5 space-y-5">
-                {order.stageLogs.map((log, idx) => {
-                  const isLatest = idx === order.stageLogs.length - 1;
+        {/* ─── 6-Stage Visual Progress Bar (Pixel-Perfect Alignment) ─── */}
+        <div className="border-b border-clay-200 bg-white px-6 py-6 overflow-x-auto">
+          <div className="min-w-[620px]">
+            <div className="relative">
+              {/* Background Connecting Line (Centered at Y=16px from node 1 to node 6) */}
+              <div className="absolute left-[8.33%] right-[8.33%] top-4 -translate-y-1/2 h-0.5 bg-clay-200 z-0" />
+
+              {/* Completed Dynamic Progress Line */}
+              <div
+                className="absolute left-[8.33%] top-4 -translate-y-1/2 h-0.5 bg-emerald-500 z-0 transition-all duration-500"
+                style={{
+                  width: `${(Math.min(currentStageIdx, STAGES.length - 1) / (STAGES.length - 1)) * 83.34}%`,
+                }}
+              />
+
+              {/* 6 Step Nodes */}
+              <div className="relative z-10 grid grid-cols-6 text-center">
+                {STAGES.map((stage, idx) => {
+                  const isDone = idx < currentStageIdx;
+                  const isCurrent = idx === currentStageIdx;
+
                   return (
-                    <div key={log.id} className="relative">
+                    <div key={stage.code} className="flex flex-col items-center">
+                      {/* Circle Indicator */}
                       <div
-                        className={`absolute -left-[23px] top-0.5 h-3.5 w-3.5 rounded-full border-2 transition-all ${
-                          isLatest
-                            ? "border-terracotta-500 bg-terracotta-500 ring-4 ring-terracotta-500/20"
-                            : "border-emerald-500 bg-emerald-500"
+                        className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-300 shadow-xs ${
+                          isDone
+                            ? "border-emerald-500 bg-emerald-500 text-white"
+                            : isCurrent
+                              ? "border-terracotta-500 bg-terracotta-500 text-white ring-4 ring-terracotta-500/20 scale-110"
+                              : "border-clay-300 bg-white text-clay-400"
                         }`}
-                      />
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="text-sm font-medium text-clay-800">
-                          {log.fromStage
-                            ? `${STAGES.find((s) => s.code === log.fromStage)?.label ?? log.fromStage} → `
-                            : "Bắt đầu: "}
-                          <span className={isLatest ? "text-terracotta-600" : "text-emerald-700"}>
-                            {STAGES.find((s) => s.code === log.toStage)?.label ?? log.toStage}
-                          </span>
-                        </p>
-                        <span className="shrink-0 text-[11px] text-clay-400" title={new Date(log.createdAt).toLocaleString("vi-VN")}>
-                          {timeAgo(log.createdAt)}
-                        </span>
+                      >
+                        {isDone ? <Check className="h-4 w-4" /> : idx + 1}
                       </div>
-                      {log.note && (
-                        <p className="mt-0.5 text-xs text-clay-600 italic">{log.note}</p>
-                      )}
+
+                      {/* Step Label */}
+                      <span
+                        className={`mt-2.5 max-w-[95px] text-center text-xs leading-tight transition-colors ${
+                          isDone
+                            ? "font-bold text-emerald-800"
+                            : isCurrent
+                              ? "font-bold text-terracotta-700"
+                              : "font-medium text-clay-500"
+                        }`}
+                      >
+                        {stage.label}
+                      </span>
                     </div>
                   );
                 })}
               </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <History className="mb-2 h-8 w-8 text-clay-300" />
-                <p className="text-sm text-clay-400">Chưa có lịch sử chuyển công đoạn.</p>
-                <p className="text-xs text-clay-400">Đơn hàng đang ở công đoạn đầu tiên.</p>
-              </div>
-            )}
+            </div>
           </div>
         </div>
 
-        {/* Alerts feed */}
-        <div className="rounded-xl border border-clay-200 bg-white p-6 shadow-sm">
+        {/* Specifications Grid in Vietnamese */}
+        <div className="grid grid-cols-2 gap-4 p-6 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
+            <span className="flex items-center gap-1 text-xs text-clay-500">
+              <Box className="h-3.5 w-3.5" />
+              Loại sản phẩm
+            </span>
+            <p className="mt-1 font-bold text-clay-800">{getProductTypeVi(order.productType)}</p>
+          </div>
+
+          <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
+            <span className="flex items-center gap-1 text-xs text-clay-500">
+              <Scale className="h-3.5 w-3.5" />
+              Số lượng
+            </span>
+            <p className="mt-1 font-bold text-clay-800">{order.quantity} sản phẩm</p>
+          </div>
+
+          <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
+            <span className="flex items-center gap-1 text-xs text-clay-500">
+              <Palette className="h-3.5 w-3.5" />
+              Loại men
+            </span>
+            <p className="mt-1 font-bold text-clay-800">{getGlazeTypeVi(order.glazeType)}</p>
+          </div>
+
+          <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
+            <span className="flex items-center gap-1 text-xs text-clay-500">
+              <Flame className="h-3.5 w-3.5" />
+              Nhiệt độ nung
+            </span>
+            <p className="mt-1 font-bold text-clay-800">{order.firingTempCelsius}°C</p>
+          </div>
+
+          <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
+            <span className="flex items-center gap-1 text-xs text-clay-500">
+              <Palette className="h-3.5 w-3.5" />
+              Họa tiết
+            </span>
+            <p className="mt-1 font-bold text-clay-800">{order.pattern || "Không có"}</p>
+          </div>
+
+          <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
+            <span className="flex items-center gap-1 text-xs text-clay-500">
+              <Ruler className="h-3.5 w-3.5" />
+              Chiều cao
+            </span>
+            <p className="mt-1 font-bold text-clay-800">{order.heightCm ? `${order.heightCm} cm` : "—"}</p>
+          </div>
+
+          <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
+            <span className="flex items-center gap-1 text-xs text-clay-500">
+              <Scale className="h-3.5 w-3.5" />
+              Ước tính đất sét
+            </span>
+            <p className="mt-1 font-bold text-clay-800">{order.clayEstimateKg} kg</p>
+          </div>
+
+          <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">
+            <span className="flex items-center gap-1 text-xs text-clay-500">
+              <Clock className="h-3.5 w-3.5" />
+              Hạn hoàn thành
+            </span>
+            <p className="mt-1 font-bold text-clay-800">{order.deadlineDays ? `${order.deadlineDays} ngày` : (order.priority === "urgent" ? "Gấp (chưa rõ hạn)" : "Chưa xác định")}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Reworks History (if any) */}
+      {order.reworks && order.reworks.length > 0 && (
+        <div className="rounded-2xl border border-terracotta-200 bg-terracotta-50/40 p-6 shadow-sm">
           <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-clay-600" />
-            <h2 className="text-base font-semibold text-clay-800">Cảnh báo và ghi nhận QC</h2>
-            {order.alerts && order.alerts.filter((a) => a.severity === "critical").length > 0 && (
-              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
-                {order.alerts.filter((a) => a.severity === "critical").length} nghiêm trọng
-              </span>
-            )}
+            <RotateCcw className="h-5 w-5 text-terracotta-600" />
+            <h2 className="text-base font-bold text-clay-800">Lịch sử điều phối Làm lại (Rework Records)</h2>
+          </div>
+          <div className="mt-4 space-y-3">
+            {order.reworks.map((rw) => (
+              <div key={rw.id} className="rounded-xl border border-terracotta-200 bg-white p-4 text-xs space-y-1">
+                <div className="flex items-center justify-between font-bold text-clay-800">
+                  <span>
+                    Làm lại {rw.quantity} sản phẩm về công đoạn &ldquo;{STAGE_NAMES_VI[rw.targetStage]}&rdquo;
+                  </span>
+                  <span className="text-clay-400 font-normal">{timeAgo(rw.createdAt)}</span>
+                </div>
+                <p className="text-clay-600">Lý do: {rw.reason}</p>
+                <p className="text-[11px] text-clay-400">Điều phối bởi: {rw.createdBy}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Audit Trail: Production Logs & Stage Timeline */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Production Logs with Filterable Timeline */}
+        <div className="rounded-2xl border border-clay-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <UserCheck className="h-5 w-5 text-clay-600" />
+            <h2 className="text-base font-bold text-clay-800">Nhật ký kiểm toán sản xuất (Audit Trail)</h2>
+          </div>
+          <ProductionLogTimeline logs={order.productionLogs || []} />
+        </div>
+
+        {/* Alerts & QC Notes */}
+        <div className="rounded-2xl border border-clay-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-2">
+            <Bell className="h-5 w-5 text-clay-600" />
+            <h2 className="text-base font-bold text-clay-800">Cảnh báo và ghi nhận QC</h2>
           </div>
           <div className="mt-4 space-y-3">
             {order.alerts && order.alerts.length > 0 ? (
               order.alerts.map((al) => (
                 <div
                   key={al.id}
-                  className={`rounded-lg border p-3 text-sm transition hover:shadow-sm ${
+                  className={`rounded-xl border p-3.5 text-xs ${
                     al.severity === "critical"
                       ? "border-red-200 bg-red-50 text-red-900"
                       : "border-clay-200 bg-clay-50 text-clay-800"
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 font-semibold">
+                    <div className="flex items-center gap-1.5 font-bold">
                       {al.severity === "critical" ? (
                         <>
                           <AlertOctagon className="h-4 w-4 text-red-600" />
@@ -476,42 +442,60 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 className="h-4 w-4 text-clay-600" />
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                           <span>Thông tin QC</span>
                         </>
                       )}
                     </div>
-                    <span className="text-[11px] opacity-75" title={new Date(al.createdAt).toLocaleString("vi-VN")}>
-                      {timeAgo(al.createdAt)}
-                    </span>
+                    <span className="text-[11px] opacity-75">{timeAgo(al.createdAt)}</span>
                   </div>
-                  <p className="mt-1.5 text-xs text-clay-700">{al.message}</p>
-                  {al.defectCount != null && al.defectRate != null && (
-                    <div className="mt-2 flex items-center gap-3 text-xs">
-                      <span className="rounded bg-clay-100 px-1.5 py-0.5 font-medium text-clay-700">
-                        {al.defectCount}/{order.quantity} lỗi
-                      </span>
-                      <span className={`rounded px-1.5 py-0.5 font-bold ${
-                        al.defectRate > 0.1
-                          ? "bg-red-100 text-red-700"
-                          : "bg-emerald-100 text-emerald-700"
-                      }`}>
-                        {(al.defectRate * 100).toFixed(1)}%
-                      </span>
-                    </div>
-                  )}
+                  <p className="mt-1.5 leading-relaxed">{al.message}</p>
                 </div>
               ))
             ) : (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <Bell className="mb-2 h-8 w-8 text-clay-300" />
-                <p className="text-sm text-clay-400">Chưa có cảnh báo nào cho mẻ này.</p>
-                <p className="text-xs text-clay-400">Cảnh báo sẽ xuất hiện khi ghi nhận QC.</p>
-              </div>
+              <p className="text-xs text-clay-400 py-6 text-center">Chưa có cảnh báo nào cho mẻ này.</p>
             )}
           </div>
         </div>
       </div>
+
+      {/* ─── MODALS ─── */}
+      {isReviewModalOpen && (
+        <ReviewAndEditModal
+          order={order}
+          onClose={() => setIsReviewModalOpen(false)}
+          onSuccess={() => fetchDetail()}
+        />
+      )}
+
+      {isConfirmModalOpen && nextStage && (
+        <StageConfirmModal
+          order={order}
+          nextStage={nextStage}
+          onClose={() => setIsConfirmModalOpen(false)}
+          onSuccess={() => fetchDetail()}
+        />
+      )}
+
+      {isQcModalOpen && (
+        <QcDecisionModal
+          order={order}
+          onClose={() => setIsQcModalOpen(false)}
+          onSuccess={(fb) => {
+            setQcFeedback(fb);
+            fetchDetail();
+          }}
+        />
+      )}
+
+      {/* Feasibility Analysis Modal */}
+      {isFeasibilityModalOpen && (
+        <FeasibilityDetailModal
+          order={order}
+          onClose={() => setIsFeasibilityModalOpen(false)}
+          onSuccess={() => fetchDetail()}
+        />
+      )}
     </div>
   );
 }

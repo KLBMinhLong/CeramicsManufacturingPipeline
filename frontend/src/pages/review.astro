@@ -1,0 +1,10 @@
+---
+import Layout from "../layouts/Layout.astro";
+import ReviewPortal from "../components/ReviewPortal";
+
+export const prerender = false;
+---
+
+<Layout title="Chờ Quản lý duyệt — Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm">
+  <ReviewPortal client:load />
+</Layout>

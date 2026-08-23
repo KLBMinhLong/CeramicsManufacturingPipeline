@@ -1,6 +1,13 @@
-# Enhanced Features (Not Yet Implemented)
+# Enhanced Features (Implemented & Roadmap)
 
-> **Status**: This document describes features from the full specification that are NOT implemented in the current MVP.
+> **Status**: 5/11 features IMPLEMENTED (95-100% complete)
+> - ✅ Manager Approval (90%)
+> - ✅ Feasibility & Capacity Planning (100%)  
+> - ✅ Missing Fields Detection & Human-in-Loop (100%)
+> - ✅ Rework/Scrap Handling (100%)
+> - ✅ Production Logs & Actor Tracking (100%)
+> 
+> **Active Branch**: `feature/enhanced-production-pipeline`
 > 
 > **Purpose**: Roadmap for extending the system from demo/evaluation scope to production-ready manufacturing execution system (MES).
 

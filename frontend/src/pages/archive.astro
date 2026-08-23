@@ -1,0 +1,10 @@
+---
+import Layout from "../layouts/Layout.astro";
+import ArchivePortal from "../components/ArchivePortal";
+
+export const prerender = false;
+---
+
+<Layout title="Kho Lưu trữ & Báo cáo — Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm">
+  <ArchivePortal client:load />
+</Layout>
