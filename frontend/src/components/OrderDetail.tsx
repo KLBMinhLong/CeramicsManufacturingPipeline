@@ -376,7 +376,7 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
               <Clock className="h-3.5 w-3.5" />
               Hạn hoàn thành
             </span>
-            <p className="mt-1 font-bold text-clay-800">{order.deadlineDays ? `${order.deadlineDays} ngày` : "Không gấp"}</p>
+            <p className="mt-1 font-bold text-clay-800">{order.deadlineDays ? `${order.deadlineDays} ngày` : (order.priority === "urgent" ? "Gấp (chưa rõ hạn)" : "Chưa xác định")}</p>
           </div>
         </div>
       </div>

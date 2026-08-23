@@ -284,7 +284,7 @@ export default function ReviewPortal() {
                     </div>
                     <div>
                       <span className="text-clay-400">Hạn giao:</span>{" "}
-                      <strong>{order.deadlineDays ? `${order.deadlineDays} ngày` : "Không gấp"}</strong>
+                      <strong>{order.deadlineDays ? `${order.deadlineDays} ngày` : (order.priority === "urgent" ? "Gấp (chưa rõ hạn)" : "Chưa xác định")}</strong>
                     </div>
                   </div>
 

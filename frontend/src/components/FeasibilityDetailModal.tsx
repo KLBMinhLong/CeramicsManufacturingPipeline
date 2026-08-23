@@ -183,7 +183,7 @@ export default function FeasibilityDetailModal({
                   <div className="rounded-2xl border border-clay-200 bg-clay-50/60 p-3.5">
                     <span className="text-clay-500">Hạn giao khách yêu cầu</span>
                     <p className="mt-1 text-lg font-bold text-terracotta-700">
-                      {order.deadlineDays ? `${order.deadlineDays} ngày` : "Không gấp"}
+                      {order.deadlineDays ? `${order.deadlineDays} ngày` : (order.priority === "urgent" ? "Gấp (chưa rõ hạn)" : "Chưa xác định")}
                     </p>
                   </div>
 
