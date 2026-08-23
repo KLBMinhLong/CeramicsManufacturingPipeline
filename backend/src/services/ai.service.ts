@@ -33,22 +33,29 @@ export type ExtractionResult =
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
-// ── Core: call Gemini model ────────────────────────────────
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+// ── Candidate models for automatic quota fallback ───────────
+const CANDIDATE_MODELS = [
+  GEMINI_MODEL,
+  "gemini-3.7-flash",
+  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest",
+].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
 async function callModel(rawDescription: string, correctionNote?: string): Promise<string> {
   const input = correctionNote
     ? `${rawDescription}\n\n(Your previous response was invalid: ${correctionNote}. Return ONLY the JSON object, no other text.)`
     : rawDescription;
 
-  const maxAttempts = 3;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  let lastError: unknown = null;
+
+  // Try each candidate model if quota or transient error happens
+  for (const model of CANDIDATE_MODELS) {
     try {
       const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
+        model,
         contents: input,
         config: {
           systemInstruction: ORDER_EXTRACTION_SYSTEM_PROMPT,
@@ -57,21 +64,28 @@ async function callModel(rawDescription: string, correctionNote?: string): Promi
         },
       });
 
-      return response.text ?? "";
+      if (response.text) {
+        return response.text;
+      }
     } catch (err: unknown) {
+      lastError = err;
       const errStr = String(err);
-      const isTransient = errStr.includes("503") || errStr.includes("429") || errStr.includes("RESOURCE_EXHAUSTED") || errStr.includes("UNAVAILABLE");
-      if (isTransient && attempt < maxAttempts) {
-        const delayMs = attempt * 3000;
-        console.warn(`[ai.service] Gemini transient error (${errStr.slice(0, 80)}...), retrying in ${delayMs / 1000}s (attempt ${attempt}/${maxAttempts})...`);
-        await sleep(delayMs);
-        continue;
+      const isQuotaOrTransient =
+        errStr.includes("503") ||
+        errStr.includes("429") ||
+        errStr.includes("RESOURCE_EXHAUSTED") ||
+        errStr.includes("UNAVAILABLE") ||
+        errStr.includes("NOT_FOUND");
+
+      console.warn(`[ai.service] Model ${model} encountered error (${errStr.slice(0, 90)}...), attempting next fallback model...`);
+      if (isQuotaOrTransient) {
+        continue; // Fallback to next model immediately
       }
       throw err;
     }
   }
 
-  return "";
+  throw lastError || new Error("All candidate Gemini models exhausted quota or failed");
 }
 
 export function detectMissingFieldsAndWarnings(aiOutput: Partial<AiOutput>): {
