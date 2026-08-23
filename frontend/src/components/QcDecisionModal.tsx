@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   X,
   ClipboardCheck,
+  PackageCheck,
   RotateCcw,
   Trash2,
   AlertOctagon,
@@ -106,7 +107,7 @@ export default function QcDecisionModal({
       onSuccess({
         text: isCritical
           ? `CẢNH BÁO QC: Đã phát hiện ${defectCount}/${order.quantity} lỗi (${(defectRate * 100).toFixed(0)}% > 10%). Đã báo động Telegram!`
-          : `ĐÃ GHI NHẬN QC: ${defectCount}/${order.quantity} sản phẩm lỗi (tỷ lệ an toàn ${(defectRate * 100).toFixed(1)}%).`,
+          : `ĐÃ HOÀN TẤT XUẤT XƯỞNG: Đạt chuẩn ${order.quantity - defectCount}/${order.quantity} sản phẩm (${defectCount} lỗi). Mẻ gốm đã được chuyển sang kho Lưu trữ.`,
         critical: isCritical,
       });
       onClose();
@@ -305,9 +306,11 @@ export default function QcDecisionModal({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-terracotta-500 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-terracotta-600 disabled:opacity-50 transition"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2 text-xs font-bold text-white shadow-sm transition disabled:opacity-50 ${
+                isCritical ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"
+              }`}
             >
-              <ClipboardCheck className="h-4 w-4" />
+              {isCritical ? <ClipboardCheck className="h-4 w-4" /> : <PackageCheck className="h-4 w-4" />}
               <span>
                 {submitting
                   ? "Đang lưu & phát thông báo…"
@@ -315,7 +318,7 @@ export default function QcDecisionModal({
                     ? actionType === "rework"
                       ? "Xác nhận & Điều phối Làm lại"
                       : "Xác nhận Hủy phế phẩm"
-                    : "Xác nhận ghi nhận QC"}
+                    : "Xác nhận QC Đạt & Xuất xưởng"}
               </span>
             </button>
           </div>

@@ -374,10 +374,11 @@ export async function recordQcResult(
   const defectRate = order.quantity > 0 ? defectCount / order.quantity : 0;
   const orderCode = formatOrderCode(order.orderSeq);
   const isCritical = defectRate > QC_CRITICAL_DEFECT_RATE;
+  const passedQuantity = Math.max(0, order.quantity - defectCount);
 
   const message = isCritical
     ? `Công đoạn QC phát hiện ${defectCount}/${order.quantity} sản phẩm lỗi (${(defectRate * 100).toFixed(0)}%) ở mẻ #${orderCode} → Cần quản lý xưởng xử lý`
-    : `Mẻ gốm #${orderCode} — QC ghi nhận ${defectCount}/${order.quantity} sản phẩm lỗi (${(defectRate * 100).toFixed(0)}%)`;
+    : `Mẻ gốm #${orderCode} — QC đạt tiêu chuẩn: ${passedQuantity}/${order.quantity} sản phẩm đạt chuẩn (${defectCount} lỗi). Hoàn tất xuất xưởng!`;
 
   const alert = await prisma.alert.create({
     data: {
@@ -389,12 +390,26 @@ export async function recordQcResult(
     },
   });
 
+  // Nếu QC đạt chuẩn (lỗi <= 10%), hoàn tất mẻ gốm và chuyển vào lưu trữ
+  if (!isCritical) {
+    await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        passedQuantity,
+        scrapQuantity: defectCount,
+        status: "completed",
+      },
+    });
+  }
+
   await prisma.productionLog.create({
     data: {
       orderId,
       actor,
       action: isCritical ? "QC_FAILED_CRITICAL" : "QC_PASSED",
-      note: `Ghi nhận QC: ${defectCount}/${order.quantity} lỗi (${(defectRate * 100).toFixed(1)}%)${isCritical ? " [VƯỢT NGƯỠNG 10%]" : ""}`,
+      note: isCritical
+        ? `Ghi nhận QC: ${defectCount}/${order.quantity} lỗi (${(defectRate * 100).toFixed(1)}%) [VƯỢT NGƯỠNG 10%]`
+        : `Kiểm định QC đạt chuẩn: ${passedQuantity}/${order.quantity} sản phẩm đạt chuẩn (${defectCount} lỗi). Hoàn tất mẻ gốm và chuyển vào lưu trữ.`,
     },
   });
 
