@@ -222,7 +222,7 @@ export default function ReviewAndEditModal({
                 <span className="font-bold text-clay-600 flex items-center gap-1.5">
                   ✨ Yêu cầu tự nhiên của khách hàng (AI Input Prompt):
                 </span>
-                <p className="mt-1 font-serif italic text-clay-900 leading-relaxed bg-white p-2.5 rounded-lg border border-clay-200">
+                <p className="mt-1.5 font-sans italic text-clay-800 text-xs sm:text-sm leading-relaxed bg-white p-3 rounded-xl border border-clay-200 shadow-xs">
                   &ldquo;{order.rawDescription}&rdquo;
                 </p>
               </div>

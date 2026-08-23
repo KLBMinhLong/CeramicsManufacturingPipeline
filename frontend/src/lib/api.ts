@@ -203,6 +203,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
+  updateOrder: (id: string, data: Partial<Order> & { note?: string }) =>
+    request<Order>(`/api/orders/${id}/edit`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   fillMissing: (id: string, data: Partial<Order> & { note?: string }) =>
     request<Order>(`/api/orders/${id}/fill-missing`, {
       method: "PATCH",
@@ -223,16 +228,53 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ defectCount }),
     }),
-  reworkOrder: (id: string, quantity: number, targetStage: StageCode, reason: string) =>
-    request<Order>(`/api/orders/${id}/rework`, {
+  recordQcResult: (id: string, defectCount: number) =>
+    request<AlertItem | null>(`/api/orders/${id}/qc-result`, {
       method: "POST",
-      body: JSON.stringify({ quantity, targetStage, reason }),
+      body: JSON.stringify({ defectCount }),
     }),
-  scrapOrder: (id: string, scrapQuantity: number, reason: string) =>
-    request<Order>(`/api/orders/${id}/scrap`, {
+  reworkOrder: (
+    id: string,
+    paramsOrQuantity: number | { quantity: number; targetStage: StageCode; reason: string },
+    targetStage?: StageCode,
+    reason?: string
+  ) => {
+    let q: number;
+    let t: StageCode;
+    let r: string;
+    if (typeof paramsOrQuantity === "object") {
+      q = paramsOrQuantity.quantity;
+      t = paramsOrQuantity.targetStage;
+      r = paramsOrQuantity.reason;
+    } else {
+      q = paramsOrQuantity;
+      t = targetStage!;
+      r = reason!;
+    }
+    return request<Order>(`/api/orders/${id}/rework`, {
       method: "POST",
-      body: JSON.stringify({ scrapQuantity, reason }),
-    }),
+      body: JSON.stringify({ quantity: q, targetStage: t, reason: r }),
+    });
+  },
+  scrapOrder: (
+    id: string,
+    paramsOrScrapQuantity: number | { scrapQuantity: number; reason: string },
+    reason?: string
+  ) => {
+    let sq: number;
+    let r: string;
+    if (typeof paramsOrScrapQuantity === "object") {
+      sq = paramsOrScrapQuantity.scrapQuantity;
+      r = paramsOrScrapQuantity.reason;
+    } else {
+      sq = paramsOrScrapQuantity;
+      r = reason!;
+    }
+    return request<Order>(`/api/orders/${id}/scrap`, {
+      method: "POST",
+      body: JSON.stringify({ scrapQuantity: sq, reason: r }),
+    });
+  },
   deleteOrder: (id: string) =>
     request<void>(`/api/orders/${id}`, {
       method: "DELETE",

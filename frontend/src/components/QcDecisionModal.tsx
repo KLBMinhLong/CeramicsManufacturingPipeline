@@ -17,7 +17,7 @@ import { getProductTypeVi, getGlazeTypeVi, STAGE_NAMES_VI } from "../lib/constan
 interface QcDecisionModalProps {
   order: Order | null;
   onClose: () => void;
-  onSuccess: (feedbackMessage: { text: string; critical: boolean }) => void;
+  onSuccess: (feedbackMessage: { text: string; message: string; critical: boolean }) => void;
 }
 
 const REWORK_STAGES: { code: StageCode; label: string; desc: string; icon: typeof Droplets }[] = [
@@ -92,8 +92,10 @@ export default function QcDecisionModal({
       if (!isCritical) {
         // Safe path: Record QC pass -> automatically completes order & moves to Archive
         await api.recordQcResult(order!.id, defectCount);
+        const msg = `Đã ghi nhận QC đạt chuẩn cho mẻ #${order!.orderCode}: ${passedQuantity}/${order!.quantity} sản phẩm đạt chuẩn (${defectCount} lỗi). Hoàn tất xuất xưởng & chuyển vào Lưu trữ!`;
         onSuccess({
-          text: `Đã ghi nhận QC đạt chuẩn cho mẻ #${order!.orderCode}: ${passedQuantity}/${order!.quantity} sản phẩm đạt chuẩn (${defectCount} lỗi). Hoàn tất xuất xưởng & chuyển vào Lưu trữ!`,
+          text: msg,
+          message: msg,
           critical: false,
         });
         onClose();
@@ -108,8 +110,10 @@ export default function QcDecisionModal({
           quantity: reworkQuantity,
           reason,
         });
+        const msg = `Đã điều phối làm lại ${reworkQuantity} sản phẩm về công đoạn "${STAGE_NAMES_VI[reworkStage]}" do: ${reason}`;
         onSuccess({
-          text: `Đã điều phối làm lại ${reworkQuantity} sản phẩm về công đoạn "${STAGE_NAMES_VI[reworkStage]}" do: ${reason}`,
+          text: msg,
+          message: msg,
           critical: true,
         });
         onClose();
@@ -119,8 +123,10 @@ export default function QcDecisionModal({
           scrapQuantity,
           reason,
         });
+        const msg = `Đã ghi nhận hủy ${scrapQuantity} phế phẩm (${reason}). Mẻ gốm hoàn tất với ${order!.quantity - scrapQuantity} sản phẩm đạt chuẩn.`;
         onSuccess({
-          text: `Đã ghi nhận hủy ${scrapQuantity} phế phẩm (${reason}). Mẻ gốm hoàn tất với ${order!.quantity - scrapQuantity} sản phẩm đạt chuẩn.`,
+          text: msg,
+          message: msg,
           critical: true,
         });
         onClose();
