@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { AiOutputSchema, aiOutputJsonSchema, type AiOutput } from "../schemas/order.schema.js";
-import { ORDER_EXTRACTION_SYSTEM_PROMPT, GEMINI_MODEL } from "../prompts/order-extraction.js";
+import { ORDER_EXTRACTION_SYSTEM_PROMPT, GEMINI_MODEL, preprocessVietnameseNumbers } from "../prompts/order-extraction.js";
 import {
   estimateClayKg,
   failsSanityCheck,
@@ -171,13 +171,16 @@ function safeJsonParse(text: string): unknown {
 // ── Main extraction function ───────────────────────────────
 
 export async function extractOrderInfo(rawDescription: string): Promise<ExtractionResult> {
+  // Preprocessing: Convert Vietnamese number words to digits for better AI accuracy
+  const preprocessedDescription = preprocessVietnameseNumbers(rawDescription);
+
   let rawText: string;
   let parsed: unknown;
   let validated: ReturnType<typeof AiOutputSchema.safeParse>;
 
   // First attempt
   try {
-    rawText = await callModel(rawDescription);
+    rawText = await callModel(preprocessedDescription);
   } catch (err) {
     console.error("[ai.service] Gemini call failed:", err);
     return {
