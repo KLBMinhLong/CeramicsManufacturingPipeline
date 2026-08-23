@@ -32,7 +32,7 @@ import {
 } from "../schemas/order.schema.js";
 import { serializeOrder, serializeOrderDetail } from "../utils/serialize-order.js";
 import { calculateFeasibility } from "../services/feasibility.service.js";
-import type { Stage, OrderStatus } from "@prisma/client";
+import { type Stage, type OrderStatus, Prisma } from "@prisma/client";
 
 export async function createOrder(req: Request, res: Response, next: NextFunction) {
   try {
@@ -50,8 +50,8 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
           firingTempCelsius: 1200,
           clayEstimateKg: 0,
           status: "needs_input",
-          missingFields: ["quantity", "product_type"],
-          warnings: ["AI không trích xuất đủ số lượng hoặc thông số bắt buộc. Cần nhân viên bổ sung trực tiếp."],
+          missingFields: extraction.missingFields,
+          warnings: extraction.warnings,
         },
       });
 
@@ -60,7 +60,7 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
           orderId: order.id,
           actor: "Hệ thống AI Gemini",
           action: "ORDER_CREATED_NEEDS_INPUT",
-          note: "Đơn hàng được tiếp nhận nhưng cần bổ sung thông số",
+          note: `Đơn hàng cần bổ sung thông số: [${extraction.missingFields.join(", ")}]`,
         },
       });
 
@@ -69,6 +69,9 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
 
     const { fields, aiRawResponse } = extraction;
     const feasibility = calculateFeasibility(fields.quantity, fields.deadlineDays);
+
+    const hasMissingCritical = !fields.quantity || fields.quantity <= 0;
+    const orderStatus = hasMissingCritical ? "needs_input" : "ready_for_review";
 
     const order = await prisma.order.create({
       data: {
@@ -83,7 +86,9 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
         clayEstimateKg: fields.clayEstimateKg,
         deadlineDays: fields.deadlineDays,
         priority: fields.priority,
-        status: "ready_for_review", // Chờ Quản lý xưởng xem xét và phê duyệt
+        status: orderStatus,
+        missingFields: fields.missingFields && fields.missingFields.length > 0 ? fields.missingFields : Prisma.DbNull,
+        warnings: fields.warnings && fields.warnings.length > 0 ? fields.warnings : Prisma.DbNull,
         feasibilityStatus: feasibility.status,
         feasibilityNote: feasibility.note,
       },
@@ -93,12 +98,28 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
       data: {
         orderId: order.id,
         actor: "Hệ thống AI Gemini",
-        action: "ORDER_CREATED_READY_FOR_REVIEW",
-        note: `Bóc tách thành công: ${fields.quantity} ${fields.productType}, men ${fields.glazeType}. Đánh giá khả năng đáp ứng: ${feasibility.status}.`,
+        action: orderStatus === "needs_input" ? "ORDER_CREATED_NEEDS_INPUT" : "ORDER_CREATED_READY_FOR_REVIEW",
+        note: `Bóc tách thành công: ${fields.quantity} ${fields.productType}, men ${fields.glazeType}. Khả năng đáp ứng: ${feasibility.status}.${
+          fields.missingFields && fields.missingFields.length > 0 ? ` (Thiếu: ${fields.missingFields.join(", ")})` : ""
+        }`,
       },
     });
 
     return res.status(201).json(serializeOrder(order));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function patchFillMissing(req: Request, res: Response, next: NextFunction) {
+  try {
+    const id = req.params.id as string;
+    const body = EditOrderBodySchema.parse(req.body);
+    const order = await editOrder(id, {
+      ...body,
+      note: body.note || "Đã bổ sung đầy đủ các trường thông số còn thiếu",
+    });
+    res.json(serializeOrder(order));
   } catch (err) {
     next(err);
   }

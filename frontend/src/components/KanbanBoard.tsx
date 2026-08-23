@@ -33,6 +33,7 @@ import {
   getProductTypeVi,
   ORDER_STATUS_CONFIG,
   STAGE_NAMES_VI,
+  MISSING_FIELD_LABELS_VI,
 } from "../lib/constants";
 import ReviewAndEditModal from "./ReviewAndEditModal";
 import StageConfirmModal from "./StageConfirmModal";
@@ -419,15 +420,33 @@ export default function KanbanBoard() {
                         </div>
 
                         {/* Status Badge */}
-                        <span className="rounded-full bg-blue-100 text-blue-800 border border-blue-200 px-2.5 py-0.5 text-[10px] font-bold">
-                          Chờ duyệt
-                        </span>
+                        {order.status === "needs_input" ? (
+                          <span className="rounded-full bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 text-[10px] font-bold animate-pulse">
+                            Cần bổ sung thông số
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-blue-100 text-blue-800 border border-blue-200 px-2.5 py-0.5 text-[10px] font-bold">
+                            Chờ duyệt
+                          </span>
+                        )}
                       </div>
 
                       {/* Prompt */}
                       <p className="mt-2 text-xs italic text-clay-600 bg-clay-50 p-2.5 rounded-lg border border-clay-100">
                         &ldquo;{order.rawDescription}&rdquo;
                       </p>
+
+                      {/* Missing Fields Warning Banner */}
+                      {(order.status === "needs_input" || (order.missingFields && order.missingFields.length > 0)) && (
+                        <div className="mt-2.5 rounded-lg bg-amber-50 p-2 border border-amber-200 text-[11px] text-amber-900">
+                          <span className="font-bold block">⚠️ Cần bổ sung các trường:</span>
+                          <span className="mt-0.5 block text-amber-800 font-medium">
+                            {(order.missingFields && order.missingFields.length > 0 ? order.missingFields : ["quantity", "product_type"])
+                              .map((f) => MISSING_FIELD_LABELS_VI[f] || f)
+                              .join(", ")}
+                          </span>
+                        </div>
+                      )}
 
                       {/* Specifications */}
                       <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-clay-700">
@@ -437,7 +456,9 @@ export default function KanbanBoard() {
                         </div>
                         <div>
                           <span className="text-clay-400">Số lượng:</span>{" "}
-                          <strong>{order.quantity} cái</strong>
+                          <strong className={order.quantity <= 0 ? "text-amber-600 font-bold" : ""}>
+                            {order.quantity > 0 ? `${order.quantity} cái` : "Chưa có"}
+                          </strong>
                         </div>
                         <div>
                           <span className="text-clay-400">Men gốm:</span>{" "}
@@ -458,7 +479,7 @@ export default function KanbanBoard() {
                       </div>
 
                       {/* Feasibility Indicator */}
-                      {feasibility && (
+                      {feasibility && order.status !== "needs_input" && (
                         <div
                           onClick={() => setFeasibilityModalOrder(order)}
                           className={`mt-3 rounded-xl p-2.5 text-xs border cursor-pointer transition hover:opacity-90 ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}
@@ -489,22 +510,28 @@ export default function KanbanBoard() {
                       <button
                         type="button"
                         onClick={() => setReviewModalOrder(order)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-clay-300 bg-white py-2 text-xs font-semibold text-clay-700 hover:bg-clay-50 transition"
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition ${
+                          order.status === "needs_input"
+                            ? "border-amber-400 bg-amber-50 text-amber-900 font-bold hover:bg-amber-100"
+                            : "border-clay-300 bg-white text-clay-700 hover:bg-clay-50"
+                        }`}
                       >
-                        <FileEdit className="h-3.5 w-3.5 text-clay-500" />
-                        <span>Sửa / Kiểm tra</span>
+                        <FileEdit className="h-3.5 w-3.5 text-amber-700" />
+                        <span>{order.status === "needs_input" ? "Bổ sung thông số" : "Sửa / Kiểm tra"}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleQuickApprove(order)}
-                        disabled={order.feasibilityStatus === "not_feasible"}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-terracotta-500 to-terracotta-600 py-2 text-xs font-bold text-white shadow-sm hover:from-terracotta-600 hover:to-terracotta-700 transition disabled:opacity-50"
-                        title={order.feasibilityStatus === "not_feasible" ? "Cần duyệt vượt hạn mức trước" : "Duyệt nhanh vào sản xuất"}
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        <span>Duyệt đơn</span>
-                      </button>
+                      {order.status !== "needs_input" && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickApprove(order)}
+                          disabled={order.feasibilityStatus === "not_feasible"}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-terracotta-500 to-terracotta-600 py-2 text-xs font-bold text-white shadow-sm hover:from-terracotta-600 hover:to-terracotta-700 transition disabled:opacity-50"
+                          title={order.feasibilityStatus === "not_feasible" ? "Cần duyệt vượt hạn mức trước" : "Duyệt nhanh vào sản xuất"}
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <span>Duyệt đơn</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

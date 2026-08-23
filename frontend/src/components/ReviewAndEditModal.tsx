@@ -23,6 +23,7 @@ import {
   getProductTypeVi,
   PRODUCT_TYPES_VI,
   STAGE_NAMES_VI,
+  MISSING_FIELD_LABELS_VI,
 } from "../lib/constants";
 
 interface ReviewAndEditModalProps {
@@ -46,10 +47,12 @@ export default function ReviewAndEditModal({
   const [pattern, setPattern] = useState(order.pattern || "");
   const [deadlineDays, setDeadlineDays] = useState<number | null>(order.deadlineDays || null);
   const [priority, setPriority] = useState<"normal" | "urgent">(order.priority || "normal");
+  const [editNote, setEditNote] = useState("");
 
   const [managerNote, setManagerNote] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [overrideReason, setOverrideReason] = useState("");
+
   const [isRejecting, setIsRejecting] = useState(false);
   const [isOverriding, setIsOverriding] = useState(false);
   const [showBreakdown, setShowBreakdown] = useState(false);
@@ -58,30 +61,21 @@ export default function ReviewAndEditModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Fetch real-time feasibility analysis from backend
   useEffect(() => {
-    setProductType(order.productType || "vase");
-    setQuantity(order.quantity || 100);
-    setGlazeType(order.glazeType || "men lam");
-    setFiringTempCelsius(order.firingTempCelsius || 1280);
-    setHeightCm(order.heightCm || null);
-    setPattern(order.pattern || "");
-    setDeadlineDays(order.deadlineDays || null);
-    setPriority(order.priority || "normal");
-
-    // Fetch dynamic feasibility analysis
-    api.getFeasibility(order.id)
-      .then((data) => setFeasibilityData(data))
-      .catch(() => {
-        // Fallback to order fields
-      });
-  }, [order]);
+    if (order?.id) {
+      api.getFeasibility(order.id)
+        .then((data) => setFeasibilityData(data))
+        .catch(() => {});
+    }
+  }, [order?.id]);
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setSubmitting(true);
       setError(null);
-      await api.editOrder(order.id, {
+      await api.fillMissing(order.id, {
         productType,
         quantity: Number(quantity),
         glazeType,
@@ -90,12 +84,12 @@ export default function ReviewAndEditModal({
         pattern: pattern.trim() || null,
         deadlineDays: deadlineDays ? Number(deadlineDays) : null,
         priority,
-        note: managerNote.trim() || "Cập nhật thông số đơn hàng",
+        note: editNote.trim() || (order.status === "needs_input" ? "Đã bổ sung các thông số còn thiếu" : "Đã chỉnh sửa thông số đơn hàng"),
       });
       onSuccess();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lỗi khi cập nhật đơn");
+      setError(err instanceof Error ? err.message : "Lỗi khi lưu thông số");
     } finally {
       setSubmitting(false);
     }
@@ -158,6 +152,7 @@ export default function ReviewAndEditModal({
 
   const statusKey = feasibilityData?.status || order.feasibilityStatus || "feasible";
   const feasibility = FEASIBILITY_CONFIG[statusKey];
+  const hasMissingFields = order.status === "needs_input" || (order.missingFields && order.missingFields.length > 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
@@ -171,32 +166,60 @@ export default function ReviewAndEditModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold text-clay-900">
-                  Kiểm duyệt & Chỉnh sửa đơn #{order.orderCode}
+                  {order.status === "needs_input" ? "Bổ sung thông số mẻ" : "Kiểm duyệt & Chỉnh sửa đơn"} #{order.orderCode}
                 </h3>
                 {order.priority === "urgent" && (
                   <span className="rounded bg-terracotta-500 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                     Gấp
                   </span>
                 )}
+                {order.status === "needs_input" && (
+                  <span className="rounded bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase text-white animate-pulse">
+                    Thiếu thông tin
+                  </span>
+                )}
               </div>
               <p className="text-xs text-clay-500">
-                Đối chiếu yêu cầu gốc với thông số AI và năng lực thực tế xưởng
+                Đối chiếu yêu cầu nguyên bản của khách hàng ⟷ Thông số bóc tách sản xuất
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1.5 text-clay-400 hover:bg-clay-100 hover:text-clay-700"
+            className="rounded-full p-1 text-clay-400 hover:bg-clay-100 hover:text-clay-600"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* 1. Original Prompt */}
-        <div className="mt-4 rounded-xl bg-clay-50 p-3.5 border border-clay-200/80">
-          <span className="text-[11px] font-bold text-clay-500 uppercase tracking-wider">
-            Nội dung yêu cầu ban đầu của khách hàng:
+        {/* Missing Fields Alert Banner (Human-in-the-loop) */}
+        {hasMissingFields && (
+          <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50/80 p-3.5 text-xs text-amber-900 animate-fade-in">
+            <div className="flex items-center gap-2 font-bold text-amber-950">
+              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>Đơn hàng thiếu một số thông số bắt buộc (Human-in-the-Loop):</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {(order.missingFields && order.missingFields.length > 0 ? order.missingFields : ["quantity", "product_type"]).map((f) => (
+                <span key={f} className="rounded-md bg-white border border-amber-300 px-2.5 py-0.5 font-bold text-amber-800 shadow-2xs">
+                  • {MISSING_FIELD_LABELS_VI[f] || f}
+                </span>
+              ))}
+            </div>
+            {order.warnings && order.warnings.length > 0 && (
+              <p className="mt-2 text-[11px] text-amber-700 italic border-t border-amber-200/60 pt-1.5">
+                Cảnh báo AI: {order.warnings.join(" | ")}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* 1. Customer Raw Request Banner */}
+        <div className="mt-4 rounded-xl border border-clay-200 bg-clay-50/80 p-3.5 text-xs">
+          <span className="font-bold text-clay-600 flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-terracotta-500" />
+            Yêu cầu tự nhiên của khách hàng (AI Input Prompt):
           </span>
           <p className="mt-1 text-sm font-medium italic text-clay-800">
             &ldquo;{order.rawDescription}&rdquo;

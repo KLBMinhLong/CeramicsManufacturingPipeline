@@ -203,6 +203,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
+  fillMissing: (id: string, data: Partial<Order> & { note?: string }) =>
+    request<Order>(`/api/orders/${id}/fill-missing`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   overrideFeasibility: (id: string, reason: string, overriddenBy?: string) =>
     request<Order>(`/api/orders/${id}/override-feasibility`, {
       method: "POST",

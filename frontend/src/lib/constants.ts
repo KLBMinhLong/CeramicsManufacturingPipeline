@@ -8,6 +8,15 @@ export const PRODUCT_TYPES_VI: Record<string, string> = {
   other: "Sản phẩm khác",
 };
 
+export const MISSING_FIELD_LABELS_VI: Record<string, string> = {
+  quantity: "Số lượng sản phẩm",
+  product_type: "Loại sản phẩm",
+  glaze_type: "Dòng men gốm",
+  deadline_days: "Hạn giao hàng (ngày)",
+  firing_temp_celsius: "Nhiệt độ nung (°C)",
+  height_cm: "Chiều cao (cm)",
+};
+
 export function getProductTypeVi(type: string): string {
   if (!type) return "Chưa xác định";
   return PRODUCT_TYPES_VI[type.toLowerCase()] || type;

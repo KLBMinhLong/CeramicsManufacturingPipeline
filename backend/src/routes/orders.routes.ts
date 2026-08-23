@@ -7,6 +7,7 @@ import {
   getOrderFeasibility,
   getOrders,
   patchEditOrder,
+  patchFillMissing,
   patchOrderStage,
   postApproveOrder,
   postOverrideFeasibility,
@@ -26,6 +27,7 @@ ordersRouter.patch("/:id/stage", patchOrderStage);
 ordersRouter.post("/:id/approve", postApproveOrder);
 ordersRouter.post("/:id/reject", postRejectOrder);
 ordersRouter.patch("/:id/edit", patchEditOrder);
+ordersRouter.patch("/:id/fill-missing", patchFillMissing);
 ordersRouter.post("/:id/override-feasibility", postOverrideFeasibility);
 ordersRouter.post("/:id/rework", postRework);
 ordersRouter.post("/:id/scrap", postScrap);
