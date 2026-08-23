@@ -1,146 +1,210 @@
-# 🏺 Ceramics Manufacturing Pipeline — Gốm Thủ Đức
+# 🏺 Ceramics Manufacturing Pipeline — Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm
 
-Hệ thống số hóa quy trình tiếp nhận đơn hàng, điều phối sản xuất qua 6 công đoạn gốm thủ công bằng Kanban board, bóc tách đơn hàng thông minh bằng **Google Gemini AI**, và cảnh báo tức thời qua **Telegram Bot**.
-
----
-
-## 📌 Mục lục
-
-- [1. Giới thiệu & Nghiệp vụ](#1-giới-thiệu--nghiệp-vụ)
-- [2. Kiến trúc hệ thống & Công nghệ](#2-kiến-trúc-hệ-thống--công-nghệ)
-- [3. Tích hợp AI (Gemini Flash)](#3-tích-hợp-ai-gemini-flash)
-- [4. Quy trình 6 công đoạn & Cảnh báo Telegram](#4-quy-trình-6-công-đoạn--cảnh-báo-telegram)
-- [5. Hướng dẫn cài đặt & Chạy ứng dụng](#5-hướng-dẫn-cài-đặt--chạy-ứng-dụng)
-- [6. Bộ kiểm thử hồi quy AI (8/8 Cases)](#6-bộ-kiểm-thử-hồi-quy-ai-88-cases)
-- [7. Kịch bản Video Demo (2–3 phút)](#7-kịch-bản-video-demo-23-phút)
+Hệ thống số hóa toàn diện quy trình tiếp nhận đơn hàng, giám sát điều phối sản xuất qua **6 công đoạn gốm thủ công**, bóc tách yêu cầu tự nhiên bằng **Google Gemini AI**, phân tích tải công suất xưởng (**Feasibility Planning**), và điều khiển hai chiều thời gian thực với phân quyền qua **Telegram Bot**.
 
 ---
 
-## 1. Giới thiệu & Nghiệp vụ
+## 📌 Mục Lục
 
-Trong xưởng gốm thủ công **Gốm Thủ Đức**, các mẻ gốm được sản xuất theo quy trình tuần tự 6 bước vật lý. Hệ thống giải quyết bài toán thiếu khả năng theo dõi tiến độ và xử lý chậm trễ khi phát sinh lỗi nung/lỗi tráng men:
-
-1. **Tiếp nhận đơn tự do (Free-text)**: Nhân viên chỉ cần nhập mô tả yêu cầu bằng tiếng Việt (ví dụ: *"Đơn 200 Bình gốm họa tiết sen men lam cao 35cm, nung 1280°C, xong trong 10 ngày"*).
-2. **Bóc tách & Tính toán**: Gemini AI bóc tách các sự kiện có trong câu; backend tính toán lượng đất sét ước tính (`clayEstimateKg`), nhiệt độ nung mặc định theo men, và xác định độ ưu tiên (`urgent`/`normal`).
-3. **Điều phối Kanban 6 công đoạn**: Quản lý xưởng theo dõi và chuyển mẻ gốm tiến tuần tự theo thời gian thực.
-4. **Cảnh báo Telegram tự động**: Thông báo mỗi khi mẻ gốm hoàn thành công đoạn, và phát cảnh báo đỏ (🔴 Critical) tức thời khi tỷ lệ lỗi QC vượt ngưỡng **10%**.
+- [1. Giới Thiệu & Bài Toán Nghiệp Vụ](#1-giới-thiệu--bài-toán-nghiệp-vụ)
+- [2. Các Tính Năng Nổi Bật](#2-các-tính-năng-nổi-bật)
+- [3. Kiến Trúc Hệ Thống & Công Nghệ](#3-kiến-trúc-hệ-thống--công-nghệ)
+- [4. Hướng Dẫn Cài Đặt & Khởi Chạy Nhanh](#4-hướng-dẫn-cài-đặt--khởi-chạy-nhanh)
+- [5. Hướng Dẫn Cấu Hình Biến Môi Trường (.env)](#5-hướng-dẫn-cấu-hình-biến-môi-trường-env)
+- [6. Điều Phối 2 Chiều Qua Telegram Bot](#6-điều-phối-2-chiều-qua-telegram-bot)
+- [7. Bộ Kiểm Thử Hồi Quy AI (8/8 Cases Pass)](#7-bộ-kiểm-thử-hồi-quy-ai-88-cases-pass)
+- [8. Sơ Đồ Cấu Trúc Thư Mục](#8-sơ-đồ-cấu-trúc-thư-mục)
+- [9. Kịch Bản Gợi Ý Video Demo (2–3 phút)](#9-kịch-bản-gợi-ý-video-demo-23-phút)
+- [10. Danh Mục Tài Liệu Kèm Theo](#10-danh-mục-tài-liệu-kèm-theo)
 
 ---
 
-## 2. Kiến trúc hệ thống & Công nghệ
+## 1. Giới Thiệu & Bài Toán Nghiệp Vụ
 
-Hệ thống được thiết kế phân tách rõ ràng giữa Frontend và Backend API:
+Trong xưởng sản xuất gốm thủ công, mỗi mẻ gốm phải trải qua đúng **6 công đoạn vật lý tuần tự**. Việc quản lý thủ công truyền thống thường dẫn đến các vấn đề:
+- Mất nhiều thời gian đọc hiểu và ghi chép yêu cầu của khách hàng.
+- Thiếu công cụ đánh giá năng lực xưởng có đáp ứng kịp tiến độ đơn hàng hay không.
+- Khó kiểm soát lỗi phát sinh sau nung và xử lý chậm trễ khi tỷ lệ phế phẩm cao.
+- Quản lý không thể điều phối nhanh khi đang ở ngoài xưởng.
+
+**Hệ thống giải quyết triệt để các bài toán trên thông qua:**
+1. **Tiếp nhận yêu cầu tự nhiên (Natural Language Intake)**: Nhân viên/khách hàng chỉ cần nhập văn bản tiếng Việt tự do $\rightarrow$ AI Gemini tự động bóc tách chuẩn xác các trường thông số kỹ thuật.
+2. **Thẩm định năng lực xưởng (Feasibility & Human-in-the-loop)**: Tự động phát hiện thiếu thông số, tính toán lượng đất sét, nhiệt độ nung, và cảnh báo điểm nghẽn công suất trước khi duyệt vào sản xuất.
+3. **Giám sát chuyền Kanban 6 bước**: Ràng buộc chuyển bước tuần tự nghiêm ngặt ở cả Client và Server.
+4. **Kiểm định chất lượng QC thông minh**: Phân nhánh xử lý tự động: đạt chuẩn ($\le 10\%$) hoàn tất xuất xưởng; vượt ngưỡng ($> 10\%$) kích hoạt cảnh báo đỏ và cho phép Quản lý chọn *Làm lại (Rework)* hoặc *Hủy phế phẩm (Scrap)*.
+5. **Điều khiển hai chiều qua Telegram Bot**: Tương tác 1 chạm qua nút bấm Inline, phân quyền Admin vs Nhân viên, tra cứu tiến độ và tạo đơn ngay trên điện thoại.
+
+---
+
+## 2. Các Tính Năng Nổi Bật
+
+| Phân hệ | Tính năng chi tiết | Giá trị thực tế mang lại |
+| :--- | :--- | :--- |
+| 🤖 **AI Intake** | Bóc tách JSON có cấu trúc bằng Gemini Flash, Zod validation, deterministic rules (đất sét, nhiệt độ men, độ gấp). | Không cần nhập form phức tạp; tự động tính toán thông số kỹ thuật chính xác. |
+| 🔍 **Review Portal** | Cổng thẩm định đơn chờ duyệt riêng biệt (`/review`), phát hiện Missing Fields, phân tích điểm nghẽn công suất xưởng. | Quản lý kiểm soát chặt chẽ đầu vào, bổ sung thông số thiếu hoặc duyệt vượt hạn mức an toàn. |
+| 🏭 **Kanban 6 Bước** | Bảng điều phối 6 công đoạn vật lý (`/`), bộ lọc trạm sản xuất, chỉ số mẻ gấp thời gian thực. | Tránh nhảy cóc công đoạn, trực quan hóa toàn bộ chuyền xưởng theo thời gian thực. |
+| 🛡️ **QC & Rework/Scrap** | Module kiểm định chất lượng phân nhánh: Hoàn tất xuất xưởng hoặc điều phối Rework lùi công đoạn / Scrap phế phẩm. | Giảm thiểu hao phí nguyên vật liệu, xử lý sự cố lỗi nung/men tức thời. |
+| 📱 **Telegram 2 Chiều** | Nút bấm Inline (Duyệt đơn, Chuyển bước, Nhập QC), phân quyền vai trò (Admin vs Staff), tạo đơn bằng lệnh `/create`. | Quản lý và thợ xưởng điều hành mọi lúc mọi nơi ngay trên ứng dụng chat Telegram. |
+| 📊 **Archive & Audit** | Kho lưu trữ mẻ hoàn thành (`/archive`), bộ lọc ngày tháng, 4 chỉ số KPI và Nhật ký kiểm toán (`ProductionLog`) chi tiết. | Tra cứu dữ liệu lịch sử minh bạch, thống kê sản lượng và tỷ lệ đạt chuẩn. |
+
+---
+
+## 3. Kiến Trúc Hệ Thống & Công Nghệ
 
 ```
-                  ┌────────────────────────┐
-                  │    Astro + React       │
-                  │  (Kanban / UI Island)  │
-                  └───────────┬────────────┘
-                              │ HTTP REST
-                              ▼
-                  ┌────────────────────────┐
-                  │   Node.js Express + TS │
-                  │   (Controllers/Services│
-                  └─────┬──────┬─────┬─────┘
-                        │      │     │
-         Prisma ORM     │      │     │  Telegram Bot API
-     ┌──────────────────┘      │     └─────────────────┐
-     ▼                         ▼                       ▼
-┌──────────────┐      ┌─────────────────┐     ┌──────────────────┐
-│  PostgreSQL  │      │  Google Gemini  │     │  Telegram Group  │
-│   (Docker)   │      │ (Interactions)  │     │  (Xưởng sản xuất)│
-└──────────────┘      └─────────────────┘     └──────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                             GIAO DIỆN NGƯỜI DÙNG                            │
+│  • Bảng Chuyền Kanban (/)     • Cổng Kiểm Duyệt (/review)                   │
+│  • Kho Lưu Trữ & KPI (/archive)  • Chi Tiết Đơn Hàng (/orders/:id)          │
+│    (Astro Island Architecture + React 19 + TailwindCSS + Google Font Inter) │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │ HTTP REST API (Fetch)
+                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                            BACKEND DỊCH VỤ (API)                            │
+│                  Node.js (TypeScript) + Express Server                      │
+│  ├─ Finite State Machine (Khóa cứng chuyển bước 6 công đoạn)                │
+│  ├─ Feasibility Calculation (Tính tải công suất xưởng & điểm nghẽn)         │
+│  ├─ Telegram Bot Engine & RBAC Service (Admin / Staff Authorization)        │
+│  └─ Long-Polling Engine (Local Dev) & Webhook Handler (Production)          │
+└──────────────────┬───────────────────┬───────────────────┬──────────────────┘
+                   │                   │                   │
+                   ▼                   ▼                   ▼
+      ┌──────────────────────┐┌──────────────────┐┌──────────────────┐
+      │ PostgreSQL 16 (DB)   ││ Google Gemini AI ││ Nhóm Chat Telegram│
+      │ Prisma ORM           ││ Model 3.6/3.7    ││ Bot Điều Phối     │
+      │ (Orders, Logs, Users)││ Structured Output││ Inline Buttons    │
+      └──────────────────────┘└──────────────────┘└──────────────────┘
 ```
 
-| Tầng | Công nghệ sử dụng | Vai trò |
-|---|---|---|
-| **Frontend** | Astro + React 19 + TailwindCSS | Giao diện ấm cúng thương hiệu Gốm Thủ Đức, bảng Kanban kéo thả/chuyển tiếp mượt mà, polling tự động |
-| **Backend** | Node.js (TypeScript) + Express | RESTful API, server-side stage transition validation, post-processing tính toán |
-| **Database** | PostgreSQL 16 (Docker) + Prisma ORM | Lưu trữ quan hệ: Order (đơn hàng), StageLog (lịch sử công đoạn), Alert (cảnh báo) |
-| **AI Layer** | `@google/genai` (Gemini 3.6/3.7 Flash) | Trích xuất JSON có cấu trúc với Zod schema & cơ chế retry |
-| **Chat Bot** | Telegram Bot API (HTTP fetch) | Đẩy thông báo hoàn thành công đoạn & cảnh báo lỗi QC |
+### Bảng Công Nghệ Sử Dụng
+
+- **Frontend**: Astro 5.x, React 19, TailwindCSS, Lucide Icons, Google Font Inter.
+- **Backend**: Node.js, Express, TypeScript, Zod Schema Validation.
+- **Cơ sở dữ liệu**: PostgreSQL 16, Prisma ORM (với migration và quan hệ chặt chẽ).
+- **Trí tuệ nhân tạo (AI)**: `@google/genai` (Google Gemini Flash) với cơ chế fallback và retry tự động.
+- **Tích hợp Chat**: Telegram Bot API với Hybrid Engine (Long Polling cho Dev và Webhook cho Production).
 
 ---
 
-## 3. Tích hợp AI (Gemini Flash)
+## 4. Hướng Dẫn Cài Đặt & Khởi Chạy Nhanh
 
-### Nguyên tắc thiết kế: Extraction vs. Computation
-- **AI chỉ trích xuất sự thật có trong văn bản**: `product_type`, `quantity`, `glaze_type_raw`, `height_cm`, `firing_temp_celsius` (chỉ khi có nêu rõ), `deadline_days`, `explicitly_urgent`.
-- **Backend tính toán tất định (Deterministic)**:
-  - `clayEstimateKg`: Tính theo công thức chuẩn domain ceramics (Vase base 2.4kg, điều chỉnh theo chiều cao `height_cm / 35`).
-  - `firingTempCelsius`: Nếu đơn không ghi rõ, tự động tra bảng men (Men lam: 1280°C, Men ngọc: 1250°C, Da lươn: 1200°C).
-  - `priority`: Đặt `urgent` nếu `deadline_days <= 5` hoặc có từ ngữ khẩn cấp.
-- **Độ tin cậy & Chống mất đơn**:
-  - Structured output qua Zod schema (`AiOutputSchema`).
-  - Tự động retry 1 lần nếu phản hồi không khớp schema.
-  - Nếu vẫn thất bại → Lưu với `status: "needs_review"` và lưu toàn bộ `aiRawResponse` để nhân viên duyệt tay, **tuyệt đối không làm mất đơn**.
+### Yêu Cầu Môi Trường
+- **Node.js**: Phiên bản 20 trở lên (`node -v`)
+- **Docker & Docker Compose** (để chạy PostgreSQL nhanh) hoặc PostgreSQL cài trực tiếp.
 
 ---
 
-## 4. Quy trình 6 công đoạn & Cảnh báo Telegram
+### Bước 1: Khởi động Cơ sở dữ liệu PostgreSQL
 
-### 6 công đoạn vật lý tuần tự:
-```
-1. Tạo hình mộc (forming)
-   └── 2. Phơi sấy & Sửa mộc (drying_trimming)
-       └── 3. Vẽ họa tiết (decorating)
-           └── 4. Tráng men (glazing)
-               └── 5. Nung lò (firing)
-                   └── 6. QC & Đóng gói (qc_packaging)
-```
-- **Quy tắc cứng**: Mẻ gốm chỉ được tiến đúng 1 bước kế tiếp. Backend từ chối mọi yêu cầu nhảy cóc hoặc quay lui với HTTP 400.
-- **Xóa an toàn**: Đơn hàng luôn được **xóa mềm** (`deletedAt`), giữ nguyên lịch sử kiểm toán `stageLogs`.
-
-### 2 mẫu tin nhắn Telegram:
-1. **Thông báo công đoạn**:
-   > `Mẻ gốm #GOM-88 đã vào lò nung — nhiệt độ 1280°C`
-2. **Cảnh báo khẩn cấp khi kiểm định chất lượng (Tỷ lệ lỗi > 10%)**:
-   > 🔴 `Công đoạn QC phát hiện 24/200 sản phẩm lỗi (12%) ở mẻ #GOM-88 → Cần quản lý xưởng xử lý`
-
----
-
-## 5. Hướng dẫn cài đặt & Chạy ứng dụng
-
-### Yêu cầu môi trường
-- Node.js 20+
-- Docker & Docker Compose
-- API Keys: `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
-
-### Bước 1: Khởi động Database PostgreSQL
+Đứng tại thư mục gốc của dự án, chạy lệnh:
 ```bash
 docker compose up -d
 ```
-
-### Bước 2: Cài đặt và chạy Backend
-```bash
-cd backend
-
-# Cấu hình biến môi trường
-cp .env.example .env
-# Điền GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID vào .env
-
-npm install
-npx prisma migrate dev --name init
-npm run dev
-```
-Backend sẽ lắng nghe tại: `http://localhost:4000`
-
-### Bước 3: Cài đặt và chạy Frontend
-Mở một terminal mới:
-```bash
-cd frontend
-
-cp .env.example .env
-npm install
-npm run dev
-```
-Frontend sẽ chạy tại: `http://localhost:4321`
+*(Container PostgreSQL sẽ khởi động tại cổng `localhost:5432` với database `gom_thu_duc`)*.
 
 ---
 
-## 6. Bộ kiểm thử hồi quy AI (8/8 Cases)
+### Bước 2: Cài đặt và Chạy Backend
 
-Backend đi kèm script kiểm thử 8 kịch bản tự động theo spec:
+1. Mở terminal, di chuyển vào thư mục backend:
+   ```bash
+   cd backend
+   ```
+2. Tạo file cấu hình môi trường `.env` từ file mẫu:
+   ```bash
+   cp .env.example .env
+   ```
+   *(Điền `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` theo hướng dẫn tại [Mục 5](#5-hướng-dẫn-cấu-hình-biến-môi-trường-env))*.
+3. Cài đặt thư viện, đồng bộ database và khởi chạy backend:
+   ```bash
+   npm install
+   npx prisma db push
+   npm run dev
+   ```
+   > 🚀 Backend sẽ khởi chạy tại: **`http://localhost:4000`**  
+   > 🤖 Long-Polling Telegram Bot sẽ tự động kết nối và in log: `✅ [telegram-bot] Connected as @your_bot`.
+
+---
+
+### Bước 3: Cài đặt và Chạy Frontend
+
+1. Mở một cửa sổ terminal mới, di chuyển vào thư mục frontend:
+   ```bash
+   cd frontend
+   ```
+2. Cài đặt thư viện và khởi chạy giao diện web:
+   ```bash
+   npm install
+   npm run dev
+   ```
+   > 🌐 Giao diện web sẽ mở tại: **`http://localhost:4321`**
+
+---
+
+## 5. Hướng Dẫn Cấu Hình Biến Môi Trường (.env)
+
+> 📖 **Xem hướng dẫn chi tiết từng bước có hình minh họa tại:**  
+> 👉 **[docs/environment-setup-guide.md](./docs/environment-setup-guide.md)**
+
+### Mẫu cấu hình `backend/.env`:
+```env
+# 1. Kết nối Cơ sở dữ liệu PostgreSQL
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gom_thu_duc
+
+# 2. Google Gemini API Key (Lấy miễn phí tại https://aistudio.google.com/)
+GEMINI_API_KEY=AIzaSyD_your_gemini_api_key_here
+
+# 3. Telegram Bot Configuration (Lấy từ @BotFather trên Telegram)
+TELEGRAM_BOT_TOKEN=8554311986:AAHI_jrfoPJ5pdu9eVf0mO0VkkhzSRab9Js
+TELEGRAM_CHAT_ID=-1003900373052
+
+# 4. (Tùy chọn) Danh sách Telegram ID của Admin
+TELEGRAM_ADMIN_IDS=123456789
+
+# 5. Cổng máy chủ Backend
+PORT=4000
+```
+
+---
+
+## 6. Điều Phối 2 Chiều Qua Telegram Bot
+
+Hệ thống cho phép Quản lý và Thợ xưởng thao tác trực tiếp ngay trong nhóm chat Telegram mà không cần mở máy tính:
+
+```
+[Thông báo Telegram]
+📋 TIẾP NHẬN ĐƠN MỚI #GOM-15
+• Sản phẩm: 200 Bình hoa men lam cao 35cm (Nung 1250°C)
+• Năng lực xưởng: 🟢 Khả thi cao (Cần ~4.5 ngày)
+
+[ ✅ Duyệt vào sản xuất (Admin) ]   [ ❌ Từ chối ]
+```
+
+### A. Phân Quyền Vai Trò (RBAC)
+- **👑 ADMIN (Admin / Quản lý xưởng)**: Toàn quyền bấm nút `[✅ Duyệt đơn]`, `[❌ Từ chối]`, `[➡️ Chuyển công đoạn]`, Nhập kết quả QC `[✅ QC Đạt Chuẩn]` hoặc `[⚠️ QC Báo Lỗi]`, `[🔄 Rework / 🗑️ Scrap]`, Gán quyền nhân viên (`/setrole`).
+- **👷 STAFF (Nhân viên / Thợ xưởng)**: Bấm nút `[➡️ Chuyển sang: {Tên bước kế tiếp}]` khi làm xong công đoạn, tra cứu tiến độ chuyền xưởng (`/status`, `/order`). *(Bị chặn cảnh báo nếu cố tình bấm nút Duyệt của Admin)*.
+
+### B. Danh Mục Lệnh Chat Chuẩn Quốc Tế
+
+| Lệnh | Cú pháp | Quyền hạn | Chức năng |
+| :--- | :--- | :--- | :--- |
+| **Định danh** | `/myid` (hoặc `/start`) | Mọi người | Xem Telegram ID và vai trò hiện tại của mình |
+| **Tiến độ chuyền** | `/status` | Mọi người | Xem danh sách các mẻ đang chạy trong 6 công đoạn |
+| **Đơn chờ duyệt** | `/review` | Mọi người (Admin duyệt) | Xem và duyệt nhanh danh sách đơn mới |
+| **Tra cứu mẻ** | `/order <mã_mẻ>` | Mọi người | Xem chi tiết thông số mẻ gốm (VD: `/order GOM-10`) |
+| **Tạo đơn bằng AI** | `/create <mô tả>` | Mọi người | Nhập câu mô tả để AI tự bóc tách và tạo đơn |
+| **Danh sách user** | `/users` | Mọi người | Xem danh sách thành viên và phân quyền trong xưởng |
+| **Gán quyền** | `/setrole @user ADMIN\|STAFF` | **Chỉ Admin** | Gán vai trò cho thành viên khác |
+| **Trợ giúp** | `/help` | Mọi người | Xem hướng dẫn sử dụng bot |
+
+> 💡 **Lưu ý:** Các thành viên có thể nhắn tin, trao đổi thoải mái trong nhóm mà không lo Bot tự ý tạo đơn. Bot chỉ kích hoạt AI khi có lệnh `/create`!
+
+---
+
+## 7. Bộ Kiểm Thử Hồi Quy AI (8/8 Cases Pass)
+
+Hệ thống đi kèm bộ kiểm thử tự động kiểm chứng 8 trường hợp biên và kịch bản trích xuất AI:
 
 ```bash
 cd backend
@@ -148,44 +212,79 @@ npm run test:ai
 ```
 
 ### Kết quả kiểm thử:
-```
+```text
 ═══════════════════════════════════════════════════════════════
   AI Extraction Regression Tests — 8 cases (ai-prompts.md §8)
 ═══════════════════════════════════════════════════════════════
-── Case #1: Fully-specified order ── ✓ PASS
-── Case #2: Missing optional fields → nulls ── ✓ PASS
-── Case #3: explicitly_urgent + unspecified glaze ── ✓ PASS
-── Case #4: Default temp 1200 via da lươn ── ✓ PASS
-── Case #5: Figurine + urgent phrase ── ✓ PASS
-── Case #6: Explicit temp wins ── ✓ PASS
-── Case #7: Word quantity — adversarial ("hai trăm" = 200) ── ✓ PASS
-── Case #8: Missing quantity → needs_review (fallback test) ── ✓ PASS
+── Case #1: Fully-specified order ───────────────────── ✓ PASS
+── Case #2: Missing optional fields → nulls ─────────── ✓ PASS
+── Case #3: explicitly_urgent + unspecified glaze ───── ✓ PASS
+── Case #4: Default temp 1200 via da lươn ───────────── ✓ PASS
+── Case #5: Figurine + urgent phrase ────────────────── ✓ PASS
+── Case #6: Explicit temp wins ──────────────────────── ✓ PASS
+── Case #7: Word quantity — adversarial ("hai trăm") ── ✓ PASS
+── Case #8: Missing quantity → needs_review fallback ── ✓ PASS
 ═══════════════════════════════════════════════════════════════
   Results: 8 passed, 0 failed, 8 total (100%)
 ═══════════════════════════════════════════════════════════════
 ```
 
-Kiểm tra toàn diện tất cả các endpoint API:
-```bash
-cd backend
-npx tsx scripts/verify-api.ts
+---
+
+## 8. Sơ Đồ Cấu Trúc Thư Mục
+
+```
+CeramicsManufacturingPipeline/
+├── docs/                               # Toàn bộ tài liệu nghiệp vụ và kỹ thuật
+│   ├── business-spec.md                # Nghiệp vụ 6 công đoạn & ngưỡng QC
+│   ├── architecture.md                 # Thiết kế kiến trúc & DB schema
+│   ├── ai-prompts.md                   # Thiết kế prompt Gemini & 8 test case
+│   ├── ui-guidelines.md                # Quy chuẩn thiết kế giao diện
+│   ├── environment-setup-guide.md      # Hướng dẫn lấy API Key & cài đặt .env
+│   ├── telegram-bot-setup.md           # Hướng dẫn tạo & cấu hình Bot Telegram
+│   └── telegram-bot-user-guide.md      # Sổ tay hướng dẫn sử dụng Telegram Bot
+├── backend/                            # Máy chủ REST API Express + TypeScript
+│   ├── prisma/                         # Schema Prisma & migrations PostgreSQL
+│   ├── src/
+│   │   ├── controllers/                # Request handlers (Orders, Capacity)
+│   │   ├── services/                   # Business logic (AI, FSM, Telegram, RBAC)
+│   │   ├── routes/                     # Định tuyến API endpoints
+│   │   └── schemas/                    # Zod validation schemas
+│   └── scripts/                        # Scripts kiểm thử AI & API verification
+├── frontend/                           # Giao diện người dùng Astro + React 19
+│   ├── src/
+│   │   ├── components/                 # Các component React UI & Modals
+│   │   ├── layouts/                    # Layout dùng chung & Navigation bar
+│   │   ├── pages/                      # 3 trang độc lập: /, /review, /archive
+│   │   └── lib/                        # API client & Constants tiếng Việt
+└── docker-compose.yml                  # Khởi chạy PostgreSQL 16
 ```
 
 ---
 
-## 7. Kịch bản Video Demo (2–3 phút)
+## 9. Kịch Bản Gợi Ý Video Demo (2–3 phút)
 
-1. **Phút 0:00 - 0:45 | Tiếp nhận đơn hàng với AI**:
-   - Nhập một câu mô tả tự do tiếng Việt trên giao diện Kanban.
-   - Nhấn "Tạo đơn", chỉ ra loading state ("Đang phân tích đơn bằng AI...").
-   - Xem thẻ mẻ gốm mới xuất hiện ở cột "Tạo hình mộc" với đầy đủ thông số đã bóc tách (loại sản phẩm, số lượng, men, nhiệt độ nung, đất sét).
-2. **Phút 0:45 - 1:30 | Điều phối qua 6 công đoạn**:
-   - Nhấn "Chuyển tiếp →" để di chuyển mẻ gốm qua từng cột: *Tạo hình mộc → Phơi sấy → Vẽ họa tiết → Tráng men → Nung lò*.
-   - Mở Telegram group để thấy bot bắn thông báo hoàn thành theo thời gian thực: `Mẻ gốm #GOM-... đã vào lò nung — nhiệt độ 1280°C`.
-3. **Phút 1:30 - 2:15 | Kiểm định QC & Cảnh báo đỏ**:
-   - Khi mẻ gốm đến cột cuối "QC & Đóng gói", nhấn "Ghi nhận QC".
-   - Nhập số lượng lỗi vượt quá 10% (ví dụ: 24/200 cái = 12%).
-   - Màn hình hiển thị phản hồi và Telegram nhận ngay thông báo 🔴 Critical Alert.
-4. **Phút 2:15 - 2:45 | Trang chi tiết & Lịch sử kiểm toán**:
-   - Nhấp vào mã mẻ gốm để vào trang `/orders/:id`.
-   - Giới thiệu timeline toàn bộ lịch sử 6 công đoạn từ `stageLogs` và danh sách cảnh báo.
+1. **Phút 0:00 - 0:45 | Tiếp nhận & Bóc tách AI**:
+   - Nhập một câu mô tả tự do trên Web hoặc gõ `/create 150 lọ hoa men lam cao 35cm nung 1250 độ giao trong 10 ngày`.
+   - Xem AI bóc tách thông số và phân tích khả năng đáp ứng công suất (Feasibility Check).
+2. **Phút 0:45 - 1:30 | Duyệt đơn & Vận hành Chuyền 6 Bước**:
+   - Nhấn "Duyệt vào sản xuất" $\rightarrow$ Đơn vào Bước 1 (Tạo hình mộc).
+   - Di chuyển mẻ gốm qua từng công đoạn: *Tạo hình $\rightarrow$ Phơi sấy $\rightarrow$ Vẽ $\rightarrow$ Tráng men $\rightarrow$ Nung lò*.
+   - Mở xem Nhật ký kiểm toán (`ProductionLog`) ghi nhận chi tiết danh tính người thao tác.
+3. **Phút 1:30 - 2:15 | Kiểm định QC & Phân nhánh Rework/Scrap**:
+   - Tại công đoạn QC, thử nhập lỗi $>10\%$ $\rightarrow$ Bật cảnh báo đỏ nguy cấp.
+   - Thử nghiệm điều phối *Làm lại (Rework)* về trạm Tráng men, hoặc *Hủy phế phẩm (Scrap)*.
+   - Khi QC đạt chuẩn $\rightarrow$ Mẻ gốm hoàn tất xuất xưởng và tự động chuyển vào Kho Lưu Trữ (`/archive`).
+4. **Phút 2:15 - 3:00 | Điều khiển 2 chiều qua Telegram Bot**:
+   - Mở nhóm Telegram, gõ `/status` để xem toàn cảnh chuyền xưởng.
+   - Bấm các nút tương tác `[✅ Duyệt]`, `[➡️ Chuyển bước]`, `[✅ QC Đạt Chuẩn]` ngay trong chat Telegram $\rightarrow$ Bảng Kanban trên Web cập nhật song song theo thời gian thực.
+
+---
+
+## 10. Danh Mục Tài Liệu Kèm Theo
+
+- 📘 **[Cấu Hình Biến Môi Trường & Lấy API Keys](./docs/environment-setup-guide.md)**
+- 🤖 **[Hướng Dẫn Cấu Hình Telegram Bot (@BotFather)](./docs/telegram-bot-setup.md)**
+- 📱 **[Sổ Tay Vận Hành Điều Phối Telegram Bot](./docs/telegram-bot-user-guide.md)**
+- 📐 **[Đặc Tả Nghiệp Vụ Xưởng Gốm](./docs/business-spec.md)**
+- 🏗️ **[Tài Liệu Thiết Kế Kiến Trúc & API](./docs/architecture.md)**
