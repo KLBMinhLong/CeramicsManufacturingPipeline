@@ -50,11 +50,11 @@ const currentPath = Astro.url.pathname;
           </a>
         </div>
 
-        {/* Navigation Pages */}
-        <nav class="hidden md:flex items-center gap-1.5 rounded-2xl bg-clay-100/90 p-1 text-xs font-bold shadow-inner border border-clay-200/60">
+        {/* Navigation Pages in Header */}
+        <nav class="flex items-center gap-1 sm:gap-1.5 rounded-2xl bg-clay-100/90 p-1 text-xs font-bold shadow-inner border border-clay-200/60">
           <a
             href="/"
-            class={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 transition ${
+            class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 transition ${
               currentPath === "/"
                 ? "bg-terracotta-600 text-white shadow-xs"
                 : "text-clay-700 hover:bg-white/80 hover:text-clay-900"
@@ -65,12 +65,13 @@ const currentPath = Astro.url.pathname;
               <polyline points="2 17 12 22 22 17"></polyline>
               <polyline points="2 12 12 17 22 12"></polyline>
             </svg>
-            <span>Chuyền sản xuất</span>
+            <span class="hidden sm:inline">Chuyền sản xuất</span>
+            <span class="sm:hidden">Chuyền</span>
           </a>
 
           <a
             href="/review"
-            class={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 transition ${
+            class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 transition ${
               currentPath.startsWith("/review")
                 ? "bg-blue-600 text-white shadow-xs"
                 : "text-clay-700 hover:bg-white/80 hover:text-blue-900"
@@ -81,12 +82,13 @@ const currentPath = Astro.url.pathname;
               <polyline points="14 2 14 8 20 8"></polyline>
               <path d="m9 15 2 2 4-4"></path>
             </svg>
-            <span>Chờ Quản lý duyệt</span>
+            <span class="hidden sm:inline">Chờ Quản lý duyệt</span>
+            <span class="sm:hidden">Duyệt</span>
           </a>
 
           <a
             href="/archive"
-            class={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 transition ${
+            class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 transition ${
               currentPath.startsWith("/archive")
                 ? "bg-clay-800 text-white shadow-xs"
                 : "text-clay-700 hover:bg-white/80 hover:text-clay-900"
@@ -97,12 +99,13 @@ const currentPath = Astro.url.pathname;
               <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path>
               <path d="M10 12h4"></path>
             </svg>
-            <span>Kho Lưu trữ & Báo cáo</span>
+            <span class="hidden sm:inline">Kho Lưu trữ & Báo cáo</span>
+            <span class="sm:hidden">Lưu trữ</span>
           </a>
         </nav>
 
         {/* Status badges */}
-        <div class="flex items-center gap-3">
+        <div class="hidden lg:flex items-center gap-3">
           <div class="flex items-center gap-2 rounded-full border border-clay-200 bg-clay-50 px-3 py-1 text-xs text-clay-600">
             <span class="relative flex h-2 w-2">
               <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
@@ -111,28 +114,6 @@ const currentPath = Astro.url.pathname;
             <span class="font-medium">Chuyền trực tuyến</span>
           </div>
         </div>
-      </div>
-
-      {/* Mobile Nav Bar */}
-      <div className="flex md:hidden border-t border-clay-200 bg-clay-50/90 px-4 py-2 text-xs font-bold justify-around">
-        <a
-          href="/"
-          class={`px-3 py-1 rounded-lg ${currentPath === "/" ? "bg-terracotta-600 text-white" : "text-clay-700"}`}
-        >
-          Chuyền sản xuất
-        </a>
-        <a
-          href="/review"
-          class={`px-3 py-1 rounded-lg ${currentPath.startsWith("/review") ? "bg-blue-600 text-white" : "text-clay-700"}`}
-        >
-          Chờ duyệt
-        </a>
-        <a
-          href="/archive"
-          class={`px-3 py-1 rounded-lg ${currentPath.startsWith("/archive") ? "bg-clay-800 text-white" : "text-clay-700"}`}
-        >
-          Kho Lưu trữ
-        </a>
       </div>
     </header>
 
