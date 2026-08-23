@@ -25,6 +25,7 @@ import { STAGES, api, type OrderDetail, type StageCode } from "../lib/api";
 import {
   FEASIBILITY_CONFIG,
   getProductTypeVi,
+  getGlazeTypeVi,
   ORDER_STATUS_CONFIG,
   STAGE_NAMES_VI,
 } from "../lib/constants";
@@ -335,7 +336,7 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
               <Palette className="h-3.5 w-3.5" />
               Loại men
             </span>
-            <p className="mt-1 font-bold capitalize text-clay-800">{order.glazeType}</p>
+            <p className="mt-1 font-bold text-clay-800">{getGlazeTypeVi(order.glazeType)}</p>
           </div>
 
           <div className="rounded-xl bg-clay-50 p-3.5 border border-clay-100">

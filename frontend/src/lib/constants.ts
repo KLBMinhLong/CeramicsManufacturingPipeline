@@ -22,6 +22,23 @@ export function getProductTypeVi(type: string): string {
   return PRODUCT_TYPES_VI[type.toLowerCase()] || type;
 }
 
+export function getGlazeTypeVi(glaze?: string | null): string {
+  if (!glaze) return "Chưa xác định";
+  const lower = glaze.trim().toLowerCase();
+  if (
+    lower === "unspecified" ||
+    lower === "unknown" ||
+    lower === "none" ||
+    lower === "không rõ" ||
+    lower === "tùy ý" ||
+    lower === "chưa rõ" ||
+    lower === "men gì cũng được"
+  ) {
+    return "Chưa xác định";
+  }
+  return glaze;
+}
+
 export const ORDER_STATUS_CONFIG: Record<
   OrderStatus,
   { label: string; bg: string; text: string; border: string }

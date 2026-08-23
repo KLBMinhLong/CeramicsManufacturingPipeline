@@ -6,14 +6,14 @@ import {
   RotateCcw,
   Trash2,
   AlertOctagon,
-  CheckCircle2,
   Layers,
   Palette,
   Droplets,
   Flame,
+  Sparkles,
 } from "lucide-react";
 import { api, type Order, type StageCode } from "../lib/api";
-import { getProductTypeVi, STAGE_NAMES_VI } from "../lib/constants";
+import { getProductTypeVi, getGlazeTypeVi, STAGE_NAMES_VI } from "../lib/constants";
 
 interface QcDecisionModalProps {
   order: Order | null;
@@ -36,15 +36,15 @@ const REWORK_STAGES: { code: StageCode; label: string; desc: string; icon: typeo
   },
   {
     code: "decorating",
-    label: "Vẽ họa tiết lại",
-    desc: "Lỗi lem màu vẽ, họa tiết thiếu nét hoa văn",
+    label: "Vẽ họa tiết",
+    desc: "Họa tiết lem hoặc vẽ chưa hoàn thiện",
     icon: Palette,
   },
   {
     code: "forming",
-    label: "Tạo hình mộc lại",
-    desc: "Lỗi vỡ xương gốm, nứt chân đế, méo mộc",
-    icon: Layers,
+    label: "Tạo hình mộc",
+    desc: "Khuyết tật kết cấu xương gốm, méo vẹo nghiêm trọng",
+    icon: Sparkles,
   },
 ];
 
@@ -56,71 +56,100 @@ export default function QcDecisionModal({
   if (!order) return null;
 
   const [defectCount, setDefectCount] = useState<number>(0);
-  const [actionType, setActionType] = useState<"pass" | "rework" | "scrap">("pass");
-  const [reworkStage, setReworkStage] = useState<StageCode>("glazing");
-  const [actionReason, setActionReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Decision branch state when critical
+  const [criticalAction, setCriticalAction] = useState<"rework" | "scrap" | null>(null);
+  const [reworkStage, setReworkStage] = useState<StageCode>("glazing");
+  const [reworkQuantity, setReworkQuantity] = useState<number>(1);
+  const [reworkReason, setReworkReason] = useState("");
+  const [scrapQuantity, setScrapQuantity] = useState<number>(1);
+  const [scrapReason, setScrapReason] = useState("");
+
   const defectRate = order.quantity > 0 ? defectCount / order.quantity : 0;
-  const isCritical = defectRate > 0.1;
+  const isCritical = defectRate > 0.1; // >10% is critical
+  const passedQuantity = Math.max(0, order.quantity - defectCount);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Auto-update rework & scrap default quantities when defectCount changes
+  useEffect(() => {
+    if (defectCount > 0) {
+      setReworkQuantity(defectCount);
+      setScrapQuantity(defectCount);
+    }
+  }, [defectCount]);
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (defectCount < 0 || defectCount > order!.quantity) {
+      setError(`Số lượng lỗi phải từ 0 đến ${order!.quantity}`);
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+
     try {
-      setSubmitting(true);
-      setError(null);
-
-      // 1. Luôn ghi nhận kết quả QC vào hệ thống
-      await api.submitQc(order.id, defectCount);
-
-      // 2. Nếu có lỗi vượt ngưỡng và chọn Rework hoặc Scrap
-      if (isCritical) {
-        if (actionType === "rework") {
-          await api.reworkOrder(
-            order.id,
-            defectCount,
-            reworkStage,
-            actionReason.trim() || `Lỗi QC ${defectCount} sản phẩm (${(defectRate * 100).toFixed(0)}%)`
-          );
-          onSuccess({
-            text: `Đã kích hoạt LÀM LẠI ${defectCount} sản phẩm về công đoạn "${STAGE_NAMES_VI[reworkStage]}". Đã phát thông báo Telegram.`,
-            critical: true,
-          });
-          onClose();
-          return;
-        } else if (actionType === "scrap") {
-          await api.scrapOrder(
-            order.id,
-            defectCount,
-            actionReason.trim() || `Hủy ${defectCount} phế phẩm nứt men/biến dạng sau nung`
-          );
-          onSuccess({
-            text: `Đã ghi nhận HỦY ${defectCount} phế phẩm. Hoàn tất mẻ gốm với ${order.quantity - defectCount} sản phẩm đạt chuẩn.`,
-            critical: true,
-          });
-          onClose();
-          return;
-        }
+      if (!isCritical) {
+        // Safe path: Record QC pass -> automatically completes order & moves to Archive
+        await api.recordQcResult(order!.id, defectCount);
+        onSuccess({
+          text: `Đã ghi nhận QC đạt chuẩn cho mẻ #${order!.orderCode}: ${passedQuantity}/${order!.quantity} sản phẩm đạt chuẩn (${defectCount} lỗi). Hoàn tất xuất xưởng & chuyển vào Lưu trữ!`,
+          critical: false,
+        });
+        onClose();
+        return;
       }
 
-      onSuccess({
-        text: isCritical
-          ? `CẢNH BÁO QC: Đã phát hiện ${defectCount}/${order.quantity} lỗi (${(defectRate * 100).toFixed(0)}% > 10%). Đã báo động Telegram!`
-          : `ĐÃ HOÀN TẤT XUẤT XƯỞNG: Đạt chuẩn ${order.quantity - defectCount}/${order.quantity} sản phẩm (${defectCount} lỗi). Mẻ gốm đã được chuyển sang kho Lưu trữ.`,
-        critical: isCritical,
-      });
-      onClose();
+      // Critical path: Require decision (rework or scrap)
+      if (!criticalAction) {
+        setError("Tỷ lệ lỗi vượt ngưỡng 10%! Vui lòng chọn hướng xử lý: 'Điều phối làm lại (Rework)' hoặc 'Hủy phế phẩm (Scrap)'.");
+        setSubmitting(false);
+        return;
+      }
+
+      if (criticalAction === "rework") {
+        if (!reworkReason.trim()) {
+          setError("Vui lòng nhập lý do điều phối làm lại");
+          setSubmitting(false);
+          return;
+        }
+        await api.reworkOrder(order!.id, {
+          targetStage: reworkStage,
+          quantity: reworkQuantity,
+          reason: reworkReason.trim(),
+        });
+        onSuccess({
+          text: `Đã điều phối làm lại ${reworkQuantity} sản phẩm về công đoạn "${STAGE_NAMES_VI[reworkStage]}" do: ${reworkReason.trim()}`,
+          critical: true,
+        });
+        onClose();
+      } else if (criticalAction === "scrap") {
+        if (!scrapReason.trim()) {
+          setError("Vui lòng nhập lý do hủy phế phẩm");
+          setSubmitting(false);
+          return;
+        }
+        await api.scrapOrder(order!.id, {
+          scrapQuantity,
+          reason: scrapReason.trim(),
+        });
+        onSuccess({
+          text: `Đã ghi nhận hủy ${scrapQuantity} phế phẩm (${scrapReason.trim()}). Mẻ gốm hoàn tất với ${order!.quantity - scrapQuantity} sản phẩm đạt chuẩn.`,
+          critical: true,
+        });
+        onClose();
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lỗi khi xử lý QC");
+      setError(err instanceof Error ? err.message : "Đã xảy ra lỗi khi ghi nhận QC");
     } finally {
       setSubmitting(false);
     }
-  };
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in overflow-y-auto">
-      <div className="my-8 w-full max-w-xl rounded-2xl border border-clay-200 bg-white p-6 shadow-modal">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in">
+      <div className="relative w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl transition-all border border-clay-200 max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-clay-100 pb-3.5">
           <div className="flex items-center gap-2.5">
@@ -132,7 +161,7 @@ export default function QcDecisionModal({
                 Kiểm định QC & Đóng gói mẻ #{order.orderCode}
               </h3>
               <p className="text-xs text-clay-500">
-                {order.quantity} {getProductTypeVi(order.productType)} (Men: {order.glazeType})
+                {order.quantity} {getProductTypeVi(order.productType)} (Men: {getGlazeTypeVi(order.glazeType)})
               </p>
             </div>
           </div>
