@@ -118,8 +118,8 @@ export default function KanbanBoard() {
       const isCritical = res?.severity === "critical";
       setQcFeedback({
         message: isCritical
-          ? `🔴 CẢNH BÁO KHẨN CẤP QC: Đã phát hiện ${qcDefectCount}/${qcModalOrder.quantity} sản phẩm lỗi (${((res?.defectRate ?? 0) * 100).toFixed(0)}% > 10%) ở mẻ #${qcModalOrder.orderCode} — Đã phát cảnh báo đến nhóm Telegram quản lý xưởng!`
-          : `✅ ĐÃ GHI NHẬN QC: Phát hiện ${qcDefectCount}/${qcModalOrder.quantity} lỗi (tỷ lệ an toàn ≤ 10%) ở mẻ #${qcModalOrder.orderCode}. Đã thông báo Telegram xưởng.`,
+          ? `CẢNH BÁO KHẨN CẤP QC: Đã phát hiện ${qcDefectCount}/${qcModalOrder.quantity} sản phẩm lỗi (${((res?.defectRate ?? 0) * 100).toFixed(0)}% > 10%) ở mẻ #${qcModalOrder.orderCode} — Đã phát cảnh báo đến nhóm Telegram quản lý xưởng!`
+          : `ĐÃ GHI NHẬN QC: Phát hiện ${qcDefectCount}/${qcModalOrder.quantity} lỗi (tỷ lệ an toàn ≤ 10%) ở mẻ #${qcModalOrder.orderCode}. Đã thông báo Telegram xưởng.`,
         critical: isCritical,
       });
       setQcModalOrder(null);

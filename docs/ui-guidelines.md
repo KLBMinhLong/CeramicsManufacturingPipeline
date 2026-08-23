@@ -11,6 +11,7 @@
 3. **Tiếng Việt trước** — label công đoạn, nút, thông báo lỗi dùng tiếng Việt (giống site cty).
 4. **Performance > animation** — polling 5–10s; transition CSS nhẹ (150–200ms); không WebSocket, không thư viện nặng.
 5. **Mobile usable** — Kanban scroll ngang trên tablet/phone; không bắt buộc pixel-perfect desktop-only.
+6. **Không hardcode Emoji trong code / chuỗi UI** — tuyệt đối không dùng raw emoji (như `✅`, `🔴`, `⚠️`, `🔥`, `📦`, `🏺`, `✓`) trong chuỗi thông báo, code UI, hay template string. Luôn sử dụng icon component từ thư viện chuẩn (`lucide-react`, shadcn/ui) để kiểm soát màu sắc, stroke, kích thước và hiển thị nhất quán trên mọi hệ điều hành/trình duyệt.
 
 ## Lấy gì từ gomthuduc.vn
 
