@@ -51,9 +51,11 @@ Tài liệu này hướng dẫn chi tiết từng bước từ A–Z cách tạo
    ```
 5. `@BotFather` sẽ trả về **HTTP API Token** có dạng:
    ```text
-   8554311986:AAHI_jrfoPJ5pdu9eVf0mO0VkkhzSRab9Js
+   123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ
    ```
+
    > ⚠️ **LƯU Ý QUAN TRỌNG:** Lưu lại token này. Đây chính là giá trị của biến `TELEGRAM_BOT_TOKEN`.
+   >
 
 ---
 
@@ -62,6 +64,7 @@ Tài liệu này hướng dẫn chi tiết từng bước từ A–Z cách tạo
 Để Bot có thể hoạt động trơn tru trong Group Chat và hiển thị gợi ý lệnh khi người dùng gõ `/`:
 
 ### A. Tắt Chế Độ Group Privacy (Bắt Buộc để đọc tin nhắn tạo đơn trong group)
+
 1. Trong đoạn chat với **`@BotFather`**, gửi lệnh:
    ```text
    /setprivacy
@@ -71,6 +74,7 @@ Tài liệu này hướng dẫn chi tiết từng bước từ A–Z cách tạo
 4. Khi nhận được thông báo *"Success! The new value is: DISABLED"*, Bot đã có quyền đọc tin nhắn văn bản và các lệnh trong nhóm.
 
 ### B. Cấu Hình Menu Lệnh Gợi Ý (Bot Commands)
+
 1. Gửi lệnh:
    ```text
    /setcommands
@@ -89,6 +93,7 @@ Tài liệu này hướng dẫn chi tiết từng bước từ A–Z cách tạo
    ```
 
 ### C. (Tùy chọn) Đặt Ảnh Đại Diện & Mô Tả Cho Bot
+
 - `/setuserpic` $\rightarrow$ Tải ảnh logo xưởng gốm làm avatar cho Bot.
 - `/setdescription` $\rightarrow$ Nhập mô tả: *"Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm 2 Chiều"*.
 
@@ -108,6 +113,7 @@ Tài liệu này hướng dẫn chi tiết từng bước từ A–Z cách tạo
      ```text
      https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getUpdates
      ```
+
      Tìm trường `"chat":{"id": -100xxxxxxxxxx}`.
 
 ---
@@ -144,6 +150,7 @@ PORT=4000
 Hệ thống hỗ trợ cơ chế **Hybrid** thông minh:
 
 ### A. Môi trường Phát triển (Local Dev) — Dùng Long Polling (Mặc Định)
+
 - **Không cần cài đặt Ngrok hay mở port mạng.**
 - Khi bạn chạy `npm run dev` trong thư mục `backend`, hệ thống sẽ tự động khởi động **Long-Polling Engine** kết nối trực tiếp đến Telegram API.
 - Console backend sẽ in:
@@ -155,7 +162,9 @@ Hệ thống hỗ trợ cơ chế **Hybrid** thông minh:
 - Mọi nút bấm và lệnh chat từ Telegram sẽ phản hồi tức thì về máy tính của bạn.
 
 ### B. Môi trường Triển khai Thực tế (Production Webhook)
+
 Khi deploy Backend lên máy chủ có tên miền HTTPS công khai (VPS, Render, Railway, AWS):
+
 1. Thêm biến môi trường vào `.env`:
    ```env
    TELEGRAM_WEBHOOK_URL=https://api.xuonggom.vn/api/telegram/webhook
@@ -173,9 +182,9 @@ Khi deploy Backend lên máy chủ có tên miền HTTPS công khai (VPS, Render
 
 ## 7. Xử Lý Sự Cố Thường Gặp (Troubleshooting)
 
-| Hiện tượng | Nguyên nhân | Cách khắc phục |
-| :--- | :--- | :--- |
-| **Bot không phản hồi lệnh `/myid` trong Group** | Chưa tắt Privacy Mode trên BotFather. | Mở chat `@BotFather` $\rightarrow$ `/setprivacy` $\rightarrow$ Chọn Bot $\rightarrow$ Chọn **`Disable`**. Sau đó xóa Bot khỏi group và thêm lại. |
-| **Báo lỗi `403 Forbidden` khi gửi tin** | Bot chưa được thêm vào Group hoặc bị kick. | Thêm lại Bot vào Group và cấp quyền Quản trị viên (Admin). |
-| **Nhân viên bấm nút bị báo "Chỉ dành cho Admin"** | Người bấm đang có vai trò `STAFF`. | Đây là tính năng bảo vệ RBAC. Nếu muốn nâng quyền người này lên Admin, Admin chỉ cần gõ `/setrole @username ADMIN`. |
-| **Xung đột `409 Conflict: terminated by other getUpdates`** | Đang có 2 tiến trình backend cùng chạy polling một lúc. | Tắt các terminal cũ đang chạy backend và chạy lại duy nhất 1 tiến trình `npm run dev`. |
+| Hiện tượng                                                         | Nguyên nhân                                                   | Cách khắc phục                                                                                                                                                           |
+| :-------------------------------------------------------------------- | :-------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Bot không phản hồi lệnh `/myid` trong Group**           | Chưa tắt Privacy Mode trên BotFather.                        | Mở chat`@BotFather` $\rightarrow$ `/setprivacy` $\rightarrow$ Chọn Bot $\rightarrow$ Chọn **`Disable`**. Sau đó xóa Bot khỏi group và thêm lại. |
+| **Báo lỗi `403 Forbidden` khi gửi tin**                    | Bot chưa được thêm vào Group hoặc bị kick.              | Thêm lại Bot vào Group và cấp quyền Quản trị viên (Admin).                                                                                                         |
+| **Nhân viên bấm nút bị báo "Chỉ dành cho Admin"**       | Người bấm đang có vai trò`STAFF`.                       | Đây là tính năng bảo vệ RBAC. Nếu muốn nâng quyền người này lên Admin, Admin chỉ cần gõ`/setrole @username ADMIN`.                                      |
+| **Xung đột `409 Conflict: terminated by other getUpdates`** | Đang có 2 tiến trình backend cùng chạy polling một lúc. | Tắt các terminal cũ đang chạy backend và chạy lại duy nhất 1 tiến trình`npm run dev`.                                                                          |
