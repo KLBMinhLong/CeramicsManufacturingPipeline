@@ -30,7 +30,6 @@ import {
   Filter,
   Grid,
   Columns,
-  LayoutGrid,
   CheckCircle,
 } from "lucide-react";
 import { STAGES, api, type Order, type StageCode } from "../lib/api";
