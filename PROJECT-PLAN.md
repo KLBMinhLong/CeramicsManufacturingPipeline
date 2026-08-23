@@ -784,54 +784,57 @@ curl -X POST http://localhost:3000/api/orders/{id}/qc-result \
 
 ### 2.9 Production Log & Actor Tracking
 
+**Status:** 🟢 Completed (100%)  
 **Priority:** P2 (Audit requirement)  
 **Estimated:** 2 days  
-**Business Value:** MEDIUM - Compliance
+**Business Value:** MEDIUM - Compliance & Accountability
 
 **Scope:**
-- ProductionLog table with comprehensive tracking
-- Every action creates log entry
-- Actor (user or system) recorded
-- Timeline UI component
+- ProductionLog table with `ActionType` & `ActorType` Prisma enums
+- Every operational & system action creates typed audit log
+- Actor (user or AI system) recorded with Vietnamese contextual notes
+- Rich interactive timeline UI component (`ProductionLogTimeline.tsx`) with category filters & search
 
 **Implementation Checklist:**
 
 **Phase A: Data Model (2 hours)**
-- [ ] Create `ProductionLog` table
-- [ ] Add `ActorType` enum (USER | SYSTEM)
-- [ ] Add `ActionType` enum (comprehensive list)
-- [ ] Migration
+- [x] Create `ProductionLog` table
+- [x] Add `ActorType` enum (USER | SYSTEM)
+- [x] Add `ActionType` enum (12 typed action events)
+- [x] Migration & Prisma schema generate
 
 **Phase B: Backend Integration (8 hours)**
-- [ ] `createProductionLog()` utility function
-- [ ] Integrate into every action
-  - [ ] Order creation
-  - [ ] Stage transitions
-  - [ ] QC submissions
-  - [ ] Approvals/rejections
-  - [ ] Rework/scrap decisions
-  - [ ] System-generated events
-- [ ] `GET /api/batches/:id/logs` endpoint
+- [x] `createProductionLog()` typed service function
+- [x] Integrate into every workflow action
+  - [x] Order creation & AI analysis (`ORDER_CREATED_READY_FOR_REVIEW`, `ORDER_CREATED_NEEDS_INPUT`)
+  - [x] Stage transitions (`STAGE_TRANSITION`)
+  - [x] QC submissions (`QC_PASSED`, `QC_FAILED_CRITICAL`)
+  - [x] Approvals & rejections (`MANAGER_APPROVED`, `MANAGER_REJECTED`)
+  - [x] Rework & scrap decisions (`REWORK_INITIATED`, `SCRAP_RECORDED`)
+  - [x] Feasibility override (`FEASIBILITY_OVERRIDDEN`)
+  - [x] Parameter edit (`ORDER_EDITED`)
+  - [x] Soft-delete (`ORDER_DELETED`)
+- [x] Include logs in `GET /api/orders/:id` endpoint
 
 **Phase C: Frontend UI (6 hours)**
-- [ ] Timeline component (vertical)
-- [ ] Icon per action type
-- [ ] Actor display with avatar
-- [ ] Relative timestamps
-- [ ] Expandable metadata
-- [ ] Filter by action type/severity
+- [x] Filterable timeline component (`ProductionLogTimeline.tsx`)
+- [x] Color-coded icons & badges per action type
+- [x] Actor badge distinguishing Bot (AI System) vs User (Potter / Manager)
+- [x] Relative timestamps in Vietnamese (`timeAgo`)
+- [x] Category filtering tabs (All, Review & Edit, Stage, QC, Rework)
+- [x] Real-time search by actor name or note content
 
 **Phase D: Testing (2 hours)**
-- [ ] Verify all actions logged
-- [ ] Verify actor captured correctly
-- [ ] Test timeline display
-- [ ] Test filtering
+- [x] Verify all actions logged
+- [x] Verify actor captured correctly
+- [x] Test timeline display in `OrderDetail.tsx`
+- [x] Test category filter & search
 
 **Definition of Done:**
-- [ ] Complete audit trail of all actions
-- [ ] Actor (who) and reason (why) captured
-- [ ] Timeline UI clear and informative
-- [ ] Can answer "who did what when" questions
+- [x] Complete audit trail of all actions
+- [x] Actor (who) and reason (why) captured
+- [x] Timeline UI clear and informative
+- [x] Can answer "who did what when" questions
 
 **Dependencies:**
 - User management (for actor tracking)
