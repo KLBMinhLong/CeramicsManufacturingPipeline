@@ -34,6 +34,8 @@ import {
 import { serializeOrder, serializeOrderDetail } from "../utils/serialize-order.js";
 import { calculateFeasibility } from "../services/feasibility.service.js";
 import { type Stage, type OrderStatus, Prisma } from "@prisma/client";
+import { formatOrderCode } from "../constants/stages.js";
+import { notifyNewOrderCreatedWithButtons } from "../services/telegram.service.js";
 
 export async function createOrder(req: Request, res: Response, next: NextFunction) {
   try {
@@ -108,6 +110,23 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
         }`,
       },
     });
+
+    // Notify Telegram with interactive buttons
+    try {
+      await notifyNewOrderCreatedWithButtons({
+        orderId: order.id,
+        orderCode: formatOrderCode(order.orderSeq),
+        productTypeVi: productLabel,
+        quantity: order.quantity,
+        glazeTypeVi: order.glazeType,
+        firingTemp: order.firingTempCelsius,
+        deadlineDays: order.deadlineDays,
+        feasibilityStatus: order.feasibilityStatus,
+        missingFields: order.missingFields as string[] | null,
+      });
+    } catch {
+      // telegram optional
+    }
 
     return res.status(201).json(serializeOrder(order));
   } catch (err) {

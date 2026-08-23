@@ -172,3 +172,22 @@ model CapacityConfig {
   active        Boolean  @default(true)
   updatedAt     DateTime @updatedAt
 }
+
+enum TelegramRole {
+  ADMIN
+  STAFF
+}
+
+model TelegramUser {
+  id         String       @id @default(uuid())
+  telegramId String       @unique
+  username   String?
+  firstName  String?
+  lastName   String?
+  role       TelegramRole @default(STAFF)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([telegramId])
+}
+

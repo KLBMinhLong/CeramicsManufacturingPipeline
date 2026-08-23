@@ -350,7 +350,7 @@ export async function advanceStage(
     toStage === "firing" ? `nhiệt độ nung ${updated.firingTempCelsius}°C` : undefined;
 
   try {
-    await notifyStageCompleted(orderCode, toStage, detail);
+    await notifyStageCompleted(orderCode, toStage, detail, orderId);
   } catch {
     // telegram optional
   }
@@ -422,7 +422,7 @@ export async function recordQcResult(
 
   try {
     if (isCritical) {
-      await notifyCriticalDefect(orderCode, defectCount, order.quantity, defectRate);
+      await notifyCriticalDefect(orderCode, defectCount, order.quantity, defectRate, orderId);
     } else {
       await notifyStageCompleted(orderCode, "qc_packaging", message);
     }
