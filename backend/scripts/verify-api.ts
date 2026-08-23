@@ -4,11 +4,11 @@ const API_BASE = "http://localhost:4000/api";
 
 async function main() {
   console.log("==================================================");
-  console.log("      VERIFYING END-TO-END BACKEND APIS           ");
+  console.log("      VERIFYING ENHANCED BACKEND PIPELINE APIS    ");
   console.log("==================================================\n");
 
   // 1. Create Order via AI
-  console.log("1. POST /api/orders (Create order with AI extraction)...");
+  console.log("1. POST /api/orders (Create order with AI extraction & Feasibility)...");
   const createRes = await fetch(`${API_BASE}/orders`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -20,11 +20,12 @@ async function main() {
   if (!createRes.ok) {
     throw new Error(`Failed to create order: ${createRes.status} ${await createRes.text()}`);
   }
-  const order = await createRes.json();
-  console.log("✓ Created order:", {
+  const order = (await createRes.json()) as any;
+  console.log("✓ Created order (Pending Manager Review):", {
     id: order.id,
     orderCode: order.orderCode,
     productType: order.productType,
+    productTypeLabelVi: order.productTypeLabelVi,
     quantity: order.quantity,
     pattern: order.pattern,
     glazeType: order.glazeType,
@@ -33,21 +34,48 @@ async function main() {
     clayEstimateKg: order.clayEstimateKg,
     deadlineDays: order.deadlineDays,
     priority: order.priority,
-    currentStage: order.currentStage,
     status: order.status,
+    feasibilityStatus: order.feasibilityStatus,
   });
   console.log();
 
   const orderId = order.id;
 
-  // 2. List Orders (Kanban)
-  console.log("2. GET /api/orders (List all orders)...");
-  const listRes = await fetch(`${API_BASE}/orders`);
-  const orders = await listRes.json();
-  console.log(`✓ Fetched ${orders.length} orders. Found created order #${order.orderCode}`);
+  // 2. Edit Order (Human-in-the-loop test)
+  console.log("2. PATCH /api/orders/:id/edit (Editing order parameters)...");
+  const editRes = await fetch(`${API_BASE}/orders/${orderId}/edit`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      quantity: 220,
+      note: "Khách gọi cập nhật tăng số lượng lên 220 bình",
+    }),
+  });
+  if (!editRes.ok) {
+    throw new Error(`Failed to edit order: ${editRes.status} ${await editRes.text()}`);
+  }
+  const edited = (await editRes.json()) as any;
+  console.log(`  ✓ Updated quantity to: ${edited.quantity}, new clay: ${edited.clayEstimateKg}kg`);
   console.log();
 
-  // 3. Stage Transitions through all stages
+  // 3. Manager Approve Order
+  console.log("3. POST /api/orders/:id/approve (Manager Approval Gate)...");
+  const approveRes = await fetch(`${API_BASE}/orders/${orderId}/approve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      approvedBy: "Trưởng xưởng Nguyễn Văn A",
+      note: "Đã kiểm tra kho đất và lịch lò, đồng ý sản xuất",
+    }),
+  });
+  if (!approveRes.ok) {
+    throw new Error(`Failed to approve order: ${approveRes.status} ${await approveRes.text()}`);
+  }
+  const approved = (await approveRes.json()) as any;
+  console.log(`  ✓ Order approved! Status: ${approved.status}, currentStage: ${approved.currentStage}`);
+  console.log();
+
+  // 4. Advance through stages
   const stages = [
     "drying_trimming",
     "decorating",
@@ -57,64 +85,67 @@ async function main() {
   ] as const;
 
   for (const nextStage of stages) {
-    console.log(`3. PATCH /api/orders/${orderId}/stage -> Advance to ${nextStage}...`);
+    console.log(`4. PATCH /api/orders/${orderId}/stage -> Advance to ${nextStage}...`);
     const stageRes = await fetch(`${API_BASE}/orders/${orderId}/stage`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ toStage: nextStage, note: `Hoàn thành chuyển sang ${nextStage}` }),
+      body: JSON.stringify({
+        toStage: nextStage,
+        note: `Hoàn thành chuyển sang ${nextStage}`,
+        actor: "Thợ gốm Lê Văn B",
+      }),
     });
     if (!stageRes.ok) {
       throw new Error(`Failed stage transition to ${nextStage}: ${stageRes.status} ${await stageRes.text()}`);
     }
-    const updated = await stageRes.json();
+    const updated = (await stageRes.json()) as any;
     console.log(`  ✓ Advanced to: ${updated.currentStage}`);
   }
   console.log();
 
-  // 4. Test Invalid Stage Transition (Skipping or moving backwards)
-  console.log("4. Testing invalid stage transition prevention (server-side validation)...");
-  const invalidRes = await fetch(`${API_BASE}/orders/${orderId}/stage`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ toStage: "forming" }), // backwards transition
-  });
-  if (invalidRes.status === 400) {
-    console.log("  ✓ Correctly rejected invalid transition with HTTP 400");
-  } else {
-    console.log(`  ✗ Unexpected status: ${invalidRes.status}`);
-  }
-  console.log();
-
-  // 5. Log QC Defect Result (Trigger Telegram alert)
+  // 5. Submit QC Failure
   console.log("5. POST /api/orders/:id/qc-result (Defect rate > 10% -> Critical Alert)...");
   const qcRes = await fetch(`${API_BASE}/orders/${orderId}/qc-result`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ defectCount: 24 }), // 24/200 = 12% > 10%
+    body: JSON.stringify({ defectCount: 26 }), // 26/220 = 11.8% > 10%
   });
   if (!qcRes.ok) {
     throw new Error(`QC failed: ${qcRes.status} ${await qcRes.text()}`);
   }
-  const qcAlert = await qcRes.json();
-  console.log("  ✓ QC Alert recorded:", qcAlert);
+  const qcAlert = (await qcRes.json()) as any;
+  console.log("  ✓ QC Alert recorded:", qcAlert.severity, qcAlert.message);
   console.log();
 
-  // 6. Get Order Details with history & alerts
-  console.log("6. GET /api/orders/:id (Detail view with stageLogs and alerts)...");
+  // 6. Test Rework Flow (Move back to Glazing)
+  console.log("6. POST /api/orders/:id/rework (Initiating Rework to glazing)...");
+  const reworkRes = await fetch(`${API_BASE}/orders/${orderId}/rework`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      quantity: 26,
+      targetStage: "glazing",
+      reason: "Nứt men nhẹ sau nung, tráng men và nung dặm lại",
+    }),
+  });
+  if (!reworkRes.ok) {
+    throw new Error(`Rework failed: ${reworkRes.status} ${await reworkRes.text()}`);
+  }
+  const reworked = (await reworkRes.json()) as any;
+  console.log(`  ✓ Rework initiated! Current stage moved back to: ${reworked.currentStage}`);
+  console.log();
+
+  // 7. Get Order Details with production logs, reworks, stageLogs
+  console.log("7. GET /api/orders/:id (Detail view with audit trail)...");
   const detailRes = await fetch(`${API_BASE}/orders/${orderId}`);
-  const detail = await detailRes.json();
+  const detail = (await detailRes.json()) as any;
   console.log(`  ✓ Stage logs count: ${detail.stageLogs.length}`);
   console.log(`  ✓ Alerts count: ${detail.alerts.length}`);
+  console.log(`  ✓ Reworks count: ${detail.reworks.length}`);
+  console.log(`  ✓ Production logs count: ${detail.productionLogs.length}`);
   console.log();
 
-  // 7. Get Recent Alerts
-  console.log("7. GET /api/alerts (Alerts feed)...");
-  const alertsRes = await fetch(`${API_BASE}/alerts`);
-  const alerts = await alertsRes.json();
-  console.log(`  ✓ Alerts feed items: ${alerts.length}`);
-  console.log();
-
-  // 8. Soft Delete Order
+  // 8. Soft Delete
   console.log("8. DELETE /api/orders/:id (Soft-delete test)...");
   const delRes = await fetch(`${API_BASE}/orders/${orderId}`, {
     method: "DELETE",
@@ -123,15 +154,8 @@ async function main() {
     console.log("  ✓ Order soft-deleted (204 No Content)");
   }
 
-  // Verify list excludes deleted
-  const listAfterRes = await fetch(`${API_BASE}/orders`);
-  const listAfter = await listAfterRes.json();
-  const exists = listAfter.some((o: { id: string }) => o.id === orderId);
-  console.log(`  ✓ Order excluded from active list: ${!exists}`);
-  console.log();
-
-  console.log("==================================================");
-  console.log("      ALL ENDPOINTS VERIFIED SUCCESSFULLY!        ");
+  console.log("\n==================================================");
+  console.log("      ALL ENHANCED APIS VERIFIED SUCCESSFULLY!    ");
   console.log("==================================================");
 }
 

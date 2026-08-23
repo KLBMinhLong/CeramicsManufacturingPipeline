@@ -22,9 +22,22 @@ enum Priority {
 }
 
 enum OrderStatus {
-  active
-  needs_review
-  completed
+  needs_input       // AI phát hiện thiếu trường bắt buộc cần người bổ sung
+  ready_for_review  // Đã bóc tách & tính khả thi, chờ Quản lý duyệt
+  approved          // Quản lý đã duyệt
+  rejected          // Quản lý từ chối
+  in_production     // Đang trong chuyền sản xuất 6 công đoạn
+  completed         // Đã hoàn thành toàn bộ
+  cancelled         // Đã hủy
+  active            // Tương thích ngược
+  needs_review      // Tương thích ngược
+}
+
+enum FeasibilityStatus {
+  feasible      // Đảm bảo năng lực & tiến độ
+  at_risk       // Tiến độ gấp (công suất > 70%)
+  not_feasible  // Vượt quá công suất xưởng
+  overridden    // Quản lý cho phép vượt hạn mức
 }
 
 enum AlertSeverity {
@@ -33,8 +46,8 @@ enum AlertSeverity {
 }
 
 model Order {
-  id                String      @id @default(uuid())
-  orderSeq          Int         @unique @default(autoincrement())
+  id                String             @id @default(uuid())
+  orderSeq          Int                @unique @default(autoincrement())
   rawDescription    String
   aiRawResponse     Json?
   productType       String
@@ -45,17 +58,35 @@ model Order {
   firingTempCelsius Int
   clayEstimateKg    Float
   deadlineDays      Int?
-  priority          Priority    @default(normal)
-  currentStage      Stage       @default(forming)
-  status            OrderStatus @default(active)
+  priority          Priority           @default(normal)
+  currentStage      Stage              @default(forming)
+  status            OrderStatus        @default(ready_for_review)
   deletedAt         DateTime?
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
-  stageLogs StageLog[]
-  alerts    Alert[]
+  // Enhanced features
+  missingFields     Json?              // Danh sách trường còn thiếu
+  warnings          Json?              // Cảnh báo AI
+  feasibilityStatus FeasibilityStatus? // Đánh giá khả năng đáp ứng
+  feasibilityNote   String?            // Giải thích điểm nghẽn
+  approvedBy        String?            // Quản lý duyệt
+  approvedAt        DateTime?
+  rejectedBy        String?
+  rejectedAt        DateTime?
+  rejectionReason   String?
+  overriddenBy      String?
+  overrideReason    String?
+  scrapQuantity     Int                @default(0)
+  passedQuantity    Int?
+
+  stageLogs         StageLog[]
+  alerts            Alert[]
+  reworks           Rework[]
+  productionLogs    ProductionLog[]
 
   @@index([currentStage])
+  @@index([status])
   @@index([deletedAt])
 }
 
@@ -81,6 +112,33 @@ model Alert {
   defectRate  Float?
   resolved    Boolean       @default(false)
   createdAt   DateTime      @default(now())
+
+  @@index([orderId])
+}
+
+model Rework {
+  id          String    @id @default(uuid())
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id])
+  quantity    Int
+  targetStage Stage
+  reason      String
+  createdBy   String    @default("Quản lý xưởng")
+  status      String    @default("pending") // pending | in_progress | completed
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([orderId])
+}
+
+model ProductionLog {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  actor     String   @default("Hệ thống")
+  action    String
+  note      String?
+  createdAt DateTime @default(now())
 
   @@index([orderId])
 }

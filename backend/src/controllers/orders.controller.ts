@@ -4,21 +4,35 @@ import { prisma } from "../db/prisma.js";
 import { extractOrderInfo } from "../services/ai.service.js";
 import {
   InvalidStageTransitionError,
+  OrderActionForbiddenError,
   OrderNotFoundError,
   advanceStage,
+  approveOrder,
+  editOrder,
   getOrderById,
+  initiateRework,
   listAlerts,
   listOrders,
+  overrideFeasibility,
   recordQcResult,
+  recordScrap,
+  rejectOrder,
   softDeleteOrder,
 } from "../services/orders.service.js";
 import {
+  ApproveOrderBodySchema,
   CreateOrderBodySchema,
+  EditOrderBodySchema,
+  OverrideFeasibilityBodySchema,
   QcResultBodySchema,
+  RejectOrderBodySchema,
+  ReworkBodySchema,
+  ScrapBodySchema,
   UpdateStageBodySchema,
 } from "../schemas/order.schema.js";
 import { serializeOrder, serializeOrderDetail } from "../utils/serialize-order.js";
-import type { Stage } from "@prisma/client";
+import { calculateFeasibility } from "../services/feasibility.service.js";
+import type { Stage, OrderStatus } from "@prisma/client";
 
 export async function createOrder(req: Request, res: Response, next: NextFunction) {
   try {
@@ -30,18 +44,32 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
         data: {
           rawDescription,
           aiRawResponse: extraction.aiRawResponse as object,
-          productType: "pending",
+          productType: "other",
           quantity: 0,
-          glazeType: "pending",
-          firingTempCelsius: 0,
+          glazeType: "unspecified",
+          firingTempCelsius: 1200,
           clayEstimateKg: 0,
-          status: "needs_review",
+          status: "needs_input",
+          missingFields: ["quantity", "product_type"],
+          warnings: ["AI không trích xuất đủ số lượng hoặc thông số bắt buộc. Cần nhân viên bổ sung trực tiếp."],
         },
       });
+
+      await prisma.productionLog.create({
+        data: {
+          orderId: order.id,
+          actor: "Hệ thống AI Gemini",
+          action: "ORDER_CREATED_NEEDS_INPUT",
+          note: "Đơn hàng được tiếp nhận nhưng cần bổ sung thông số",
+        },
+      });
+
       return res.status(201).json(serializeOrder(order));
     }
 
     const { fields, aiRawResponse } = extraction;
+    const feasibility = calculateFeasibility(fields.quantity, fields.deadlineDays);
+
     const order = await prisma.order.create({
       data: {
         rawDescription,
@@ -55,9 +83,21 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
         clayEstimateKg: fields.clayEstimateKg,
         deadlineDays: fields.deadlineDays,
         priority: fields.priority,
-        status: "active",
+        status: "ready_for_review", // Chờ Quản lý xưởng xem xét và phê duyệt
+        feasibilityStatus: feasibility.status,
+        feasibilityNote: feasibility.note,
       },
     });
+
+    await prisma.productionLog.create({
+      data: {
+        orderId: order.id,
+        actor: "Hệ thống AI Gemini",
+        action: "ORDER_CREATED_READY_FOR_REVIEW",
+        note: `Bóc tách thành công: ${fields.quantity} ${fields.productType}, men ${fields.glazeType}. Đánh giá khả năng đáp ứng: ${feasibility.status}.`,
+      },
+    });
+
     return res.status(201).json(serializeOrder(order));
   } catch (err) {
     next(err);
@@ -67,7 +107,10 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
 export async function getOrders(req: Request, res: Response, next: NextFunction) {
   try {
     const stage = req.query.stage as Stage | undefined;
-    const orders = await listOrders(stage);
+    const status = req.query.status as OrderStatus | undefined;
+    const search = req.query.search as string | undefined;
+
+    const orders = await listOrders({ stage, status, search });
     res.json(orders.map(serializeOrder));
   } catch (err) {
     next(err);
@@ -77,7 +120,7 @@ export async function getOrders(req: Request, res: Response, next: NextFunction)
 export async function getOrder(req: Request, res: Response, next: NextFunction) {
   try {
     const order = await getOrderById(req.params.id!);
-    if (!order) return res.status(404).json({ error: "Order not found" });
+    if (!order) return res.status(404).json({ error: "Không tìm thấy đơn hàng" });
     res.json(serializeOrderDetail(order));
   } catch (err) {
     next(err);
@@ -87,7 +130,67 @@ export async function getOrder(req: Request, res: Response, next: NextFunction) 
 export async function patchOrderStage(req: Request, res: Response, next: NextFunction) {
   try {
     const body = UpdateStageBodySchema.parse(req.body);
-    const order = await advanceStage(req.params.id!, body.toStage, body.note);
+    const order = await advanceStage(req.params.id!, body.toStage, body.note, body.actor);
+    res.json(serializeOrder(order));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postApproveOrder(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = ApproveOrderBodySchema.parse(req.body);
+    const order = await approveOrder(req.params.id!, body.note, body.approvedBy);
+    res.json(serializeOrder(order));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postRejectOrder(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = RejectOrderBodySchema.parse(req.body);
+    const order = await rejectOrder(req.params.id!, body.reason, body.rejectedBy);
+    res.json(serializeOrder(order));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function patchEditOrder(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = EditOrderBodySchema.parse(req.body);
+    const order = await editOrder(req.params.id!, body);
+    res.json(serializeOrder(order));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postOverrideFeasibility(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = OverrideFeasibilityBodySchema.parse(req.body);
+    const order = await overrideFeasibility(req.params.id!, body.reason, body.overriddenBy);
+    res.json(serializeOrder(order));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postRework(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = ReworkBodySchema.parse(req.body);
+    const order = await initiateRework(req.params.id!, body.quantity, body.targetStage, body.reason);
+    res.json(serializeOrder(order));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postScrap(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = ScrapBodySchema.parse(req.body);
+    const order = await recordScrap(req.params.id!, body.scrapQuantity, body.reason);
     res.json(serializeOrder(order));
   } catch (err) {
     next(err);
@@ -124,12 +227,12 @@ export async function getAlerts(_req: Request, res: Response, next: NextFunction
 
 export function ordersErrorHandler(err: unknown, _req: Request, res: Response, next: NextFunction) {
   if (err instanceof ZodError) {
-    return res.status(400).json({ error: err.issues[0]?.message ?? "Validation error" });
+    return res.status(400).json({ error: err.issues[0]?.message ?? "Lỗi xác thực dữ liệu" });
   }
   if (err instanceof OrderNotFoundError) {
     return res.status(404).json({ error: err.message });
   }
-  if (err instanceof InvalidStageTransitionError) {
+  if (err instanceof InvalidStageTransitionError || err instanceof OrderActionForbiddenError) {
     return res.status(400).json({ error: err.message });
   }
   next(err);

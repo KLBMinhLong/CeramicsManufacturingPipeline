@@ -9,6 +9,19 @@ export const STAGES = [
 
 export type StageCode = (typeof STAGES)[number]["code"];
 
+export type OrderStatus =
+  | "needs_input"
+  | "ready_for_review"
+  | "approved"
+  | "rejected"
+  | "in_production"
+  | "completed"
+  | "cancelled"
+  | "active"
+  | "needs_review";
+
+export type FeasibilityStatus = "feasible" | "at_risk" | "not_feasible" | "overridden";
+
 export interface StageLog {
   id: string;
   orderId: string;
@@ -29,6 +42,27 @@ export interface AlertItem {
   createdAt: string;
 }
 
+export interface ReworkItem {
+  id: string;
+  orderId: string;
+  quantity: number;
+  targetStage: StageCode;
+  reason: string;
+  createdBy: string;
+  status: string;
+  createdAt: string;
+  resolvedAt?: string | null;
+}
+
+export interface ProductionLogItem {
+  id: string;
+  orderId: string;
+  actor: string;
+  action: string;
+  note: string | null;
+  createdAt: string;
+}
+
 export interface Order {
   id: string;
   orderCode: string;
@@ -36,6 +70,7 @@ export interface Order {
   rawDescription: string;
   aiRawResponse: unknown;
   productType: string;
+  productTypeLabelVi?: string;
   quantity: number;
   pattern: string | null;
   glazeType: string;
@@ -45,7 +80,20 @@ export interface Order {
   deadlineDays: number | null;
   priority: "normal" | "urgent";
   currentStage: StageCode;
-  status: "active" | "needs_review" | "completed";
+  status: OrderStatus;
+  missingFields?: string[] | null;
+  warnings?: string[] | null;
+  feasibilityStatus?: FeasibilityStatus | null;
+  feasibilityNote?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  rejectedBy?: string | null;
+  rejectedAt?: string | null;
+  rejectionReason?: string | null;
+  overriddenBy?: string | null;
+  overrideReason?: string | null;
+  scrapQuantity?: number;
+  passedQuantity?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -53,6 +101,8 @@ export interface Order {
 export interface OrderDetail extends Order {
   stageLogs: StageLog[];
   alerts: AlertItem[];
+  reworks: ReworkItem[];
+  productionLogs: ProductionLogItem[];
 }
 
 const baseUrl = import.meta.env.PUBLIC_API_BASE_URL ?? "http://localhost:4000";
@@ -74,22 +124,59 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  listOrders: () => request<Order[]>("/api/orders"),
+  listOrders: (params?: { stage?: string; status?: string; search?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.stage) query.set("stage", params.stage);
+    if (params?.status) query.set("status", params.status);
+    if (params?.search) query.set("search", params.search);
+    const qs = query.toString();
+    return request<Order[]>(`/api/orders${qs ? `?${qs}` : ""}`);
+  },
   getOrder: (id: string) => request<OrderDetail>(`/api/orders/${id}`),
   createOrder: (rawDescription: string) =>
     request<Order>("/api/orders", {
       method: "POST",
       body: JSON.stringify({ rawDescription }),
     }),
-  advanceStage: (id: string, toStage: StageCode, note?: string) =>
+  approveOrder: (id: string, note?: string, approvedBy?: string) =>
+    request<Order>(`/api/orders/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ note, approvedBy }),
+    }),
+  rejectOrder: (id: string, reason: string, rejectedBy?: string) =>
+    request<Order>(`/api/orders/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ reason, rejectedBy }),
+    }),
+  editOrder: (id: string, data: Partial<Order> & { note?: string }) =>
+    request<Order>(`/api/orders/${id}/edit`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  overrideFeasibility: (id: string, reason: string, overriddenBy?: string) =>
+    request<Order>(`/api/orders/${id}/override-feasibility`, {
+      method: "POST",
+      body: JSON.stringify({ reason, overriddenBy }),
+    }),
+  advanceStage: (id: string, toStage: StageCode, note?: string, actor?: string) =>
     request<Order>(`/api/orders/${id}/stage`, {
       method: "PATCH",
-      body: JSON.stringify({ toStage, note }),
+      body: JSON.stringify({ toStage, note, actor }),
     }),
   submitQc: (id: string, defectCount: number) =>
     request<AlertItem | null>(`/api/orders/${id}/qc-result`, {
       method: "POST",
       body: JSON.stringify({ defectCount }),
+    }),
+  reworkOrder: (id: string, quantity: number, targetStage: StageCode, reason: string) =>
+    request<Order>(`/api/orders/${id}/rework`, {
+      method: "POST",
+      body: JSON.stringify({ quantity, targetStage, reason }),
+    }),
+  scrapOrder: (id: string, scrapQuantity: number, reason: string) =>
+    request<Order>(`/api/orders/${id}/scrap`, {
+      method: "POST",
+      body: JSON.stringify({ scrapQuantity, reason }),
     }),
   deleteOrder: (id: string) =>
     request<void>(`/api/orders/${id}`, {

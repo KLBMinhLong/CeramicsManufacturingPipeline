@@ -17,7 +17,7 @@ export function criticalDefectMessage(
   quantity: number,
   rate: number
 ): string {
-  return `🔴 Công đoạn QC phát hiện ${defectCount}/${quantity} sản phẩm lỗi (${(rate * 100).toFixed(0)}%) ở mẻ #${orderCode} → Cần quản lý xưởng xử lý`;
+  return `Công đoạn QC phát hiện ${defectCount}/${quantity} sản phẩm lỗi (${(rate * 100).toFixed(0)}%) ở mẻ #${orderCode} → Cần quản lý xưởng xử lý`;
 }
 
 // ── Telegram Bot API — plain fetch, no SDK ─────────────────
@@ -53,6 +53,10 @@ export async function sendTelegramMessage(text: string): Promise<void> {
 }
 
 // ── Convenience wrappers ───────────────────────────────────
+
+export async function sendTelegramAlert(text: string): Promise<void> {
+  await sendTelegramMessage(text);
+}
 
 export async function notifyStageCompleted(
   orderCode: string,

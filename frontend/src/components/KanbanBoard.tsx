@@ -18,8 +18,24 @@ import {
   Search,
   RefreshCw,
   TrendingUp,
+  FileCheck,
+  FileEdit,
+  ShieldCheck,
+  Archive,
+  Ban,
+  Check,
+  RotateCcw,
 } from "lucide-react";
 import { STAGES, api, type Order, type StageCode } from "../lib/api";
+import {
+  FEASIBILITY_CONFIG,
+  getProductTypeVi,
+  ORDER_STATUS_CONFIG,
+  STAGE_NAMES_VI,
+} from "../lib/constants";
+import ReviewAndEditModal from "./ReviewAndEditModal";
+import StageConfirmModal from "./StageConfirmModal";
+import QcDecisionModal from "./QcDecisionModal";
 
 const POLL_MS = 6000;
 
@@ -52,23 +68,26 @@ function getStageIcon(code: StageCode) {
   }
 }
 
-type FilterMode = "all" | "urgent" | "needs_review";
+type MainTab = "production" | "review" | "archive";
 
 export default function KanbanBoard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filterMode, setFilterMode] = useState<FilterMode>("all");
+
+  // Tabs & Filters
+  const [activeTab, setActiveTab] = useState<MainTab>("production");
   const [searchQuery, setSearchQuery] = useState("");
 
-  // QC modal state
+  // Modals state
+  const [reviewModalOrder, setReviewModalOrder] = useState<Order | null>(null);
+  const [confirmStageOrder, setConfirmStageOrder] = useState<Order | null>(null);
+  const [confirmNextStage, setConfirmNextStage] = useState<StageCode | null>(null);
   const [qcModalOrder, setQcModalOrder] = useState<Order | null>(null);
-  const [qcDefectCount, setQcDefectCount] = useState<number>(0);
-  const [qcSubmitting, setQcSubmitting] = useState(false);
   const [qcFeedback, setQcFeedback] = useState<{ message: string; critical: boolean } | null>(null);
 
-  // Fetch orders from API
+  // Fetch orders from backend
   const fetchOrders = useCallback(async (showRefreshing = false) => {
     try {
       if (showRefreshing) setIsRefreshing(true);
@@ -91,88 +110,89 @@ export default function KanbanBoard() {
     return () => clearInterval(id);
   }, [fetchOrders]);
 
-  // Stage advance handler
-  async function handleAdvance(order: Order) {
-    const next = getNextStage(order.currentStage);
-    if (!next) return;
+  // Direct quick approve from review list
+  const handleQuickApprove = async (order: Order) => {
     try {
-      // Optimistic UI update
-      setOrders((prev) =>
-        prev.map((o) => (o.id === order.id ? { ...o, currentStage: next } : o))
-      );
-      await api.advanceStage(order.id, next);
+      await api.approveOrder(order.id, "Duyệt nhanh từ danh sách");
       await fetchOrders();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Lỗi khi chuyển công đoạn");
-      await fetchOrders();
+      alert(err instanceof Error ? err.message : "Lỗi khi duyệt đơn");
     }
-  }
-
-  // QC submission handler
-  async function handleQcSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!qcModalOrder) return;
-    try {
-      setQcSubmitting(true);
-      const res = await api.submitQc(qcModalOrder.id, qcDefectCount);
-      const isCritical = res?.severity === "critical";
-      setQcFeedback({
-        message: isCritical
-          ? `CẢNH BÁO KHẨN CẤP QC: Đã phát hiện ${qcDefectCount}/${qcModalOrder.quantity} sản phẩm lỗi (${((res?.defectRate ?? 0) * 100).toFixed(0)}% > 10%) ở mẻ #${qcModalOrder.orderCode} — Đã phát cảnh báo đến nhóm Telegram quản lý xưởng!`
-          : `ĐÃ GHI NHẬN QC: Phát hiện ${qcDefectCount}/${qcModalOrder.quantity} lỗi (tỷ lệ an toàn ≤ 10%) ở mẻ #${qcModalOrder.orderCode}. Đã thông báo Telegram xưởng.`,
-        critical: isCritical,
-      });
-      setQcModalOrder(null);
-      setQcDefectCount(0);
-      await fetchOrders();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Lỗi khi ghi nhận QC");
-    } finally {
-      setQcSubmitting(false);
-    }
-  }
+  };
 
   // Metrics computation
   const metrics = useMemo(() => {
-    const totalBatches = orders.length;
+    const reviewCount = orders.filter(
+      (o) => o.status === "ready_for_review" || o.status === "needs_input" || o.status === "needs_review"
+    ).length;
+    const productionOrders = orders.filter(
+      (o) => o.status === "in_production" || o.status === "approved" || o.status === "active"
+    );
+    const completedCount = orders.filter((o) => o.status === "completed").length;
     const urgentCount = orders.filter((o) => o.priority === "urgent").length;
-    const reviewCount = orders.filter((o) => o.status === "needs_review").length;
     const totalPieces = orders.reduce((sum, o) => sum + (o.quantity || 0), 0);
-    return { totalBatches, urgentCount, reviewCount, totalPieces };
+
+    return {
+      reviewCount,
+      productionCount: productionOrders.length,
+      completedCount,
+      urgentCount,
+      totalPieces,
+    };
   }, [orders]);
 
   // Filtered orders
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
-      // Search text match
       const q = searchQuery.toLowerCase().trim();
       const matchSearch =
         !q ||
         o.orderCode.toLowerCase().includes(q) ||
         o.productType.toLowerCase().includes(q) ||
+        getProductTypeVi(o.productType).toLowerCase().includes(q) ||
         o.glazeType.toLowerCase().includes(q) ||
         o.rawDescription.toLowerCase().includes(q);
 
-      if (!matchSearch) return false;
-
-      if (filterMode === "urgent") return o.priority === "urgent";
-      if (filterMode === "needs_review") return o.status === "needs_review";
-      return true;
+      return matchSearch;
     });
-  }, [orders, searchQuery, filterMode]);
+  }, [orders, searchQuery]);
 
-  // Group by stage
+  // Separate orders by Tab
+  const reviewOrders = useMemo(
+    () =>
+      filteredOrders.filter(
+        (o) => o.status === "ready_for_review" || o.status === "needs_input" || o.status === "needs_review"
+      ),
+    [filteredOrders]
+  );
+
+  const productionOrders = useMemo(
+    () =>
+      filteredOrders.filter(
+        (o) => o.status === "in_production" || o.status === "approved" || o.status === "active"
+      ),
+    [filteredOrders]
+  );
+
+  const archiveOrders = useMemo(
+    () =>
+      filteredOrders.filter(
+        (o) => o.status === "completed" || o.status === "rejected" || o.status === "cancelled"
+      ),
+    [filteredOrders]
+  );
+
+  // Group production orders by 6 stages
   const byStage = useMemo(() => {
     return STAGES.map((stage) => ({
       ...stage,
-      orders: filteredOrders.filter((o) => o.currentStage === stage.code),
+      orders: productionOrders.filter((o) => o.currentStage === stage.code),
     }));
-  }, [filteredOrders]);
+  }, [productionOrders]);
 
   if (loading) {
     return (
       <div className="space-y-4">
-        {/* Loading skeleton */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-20 rounded-xl bg-clay-100 animate-pulse" />
@@ -189,30 +209,36 @@ export default function KanbanBoard() {
 
   return (
     <div className="space-y-5">
-      {/* ─── Top Stats & Filter Toolbar ─── */}
+      {/* ─── Top Stats Bar ─── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-clay-200 bg-white p-3.5 shadow-subtle">
           <div className="flex items-center justify-between text-xs text-clay-500">
-            <span>Đang sản xuất</span>
+            <span>Đang trong chuyền</span>
             <TrendingUp className="h-3.5 w-3.5 text-clay-400" />
           </div>
-          <p className="mt-1 text-2xl font-bold text-clay-900">{metrics.totalBatches} <span className="text-xs font-normal text-clay-500">mẻ gốm</span></p>
+          <p className="mt-1 text-2xl font-bold text-clay-900">
+            {metrics.productionCount} <span className="text-xs font-normal text-clay-500">mẻ</span>
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 shadow-subtle">
+          <div className="flex items-center justify-between text-xs text-blue-700">
+            <span>Chờ Quản lý duyệt</span>
+            <FileCheck className="h-3.5 w-3.5 text-blue-600" />
+          </div>
+          <p className="mt-1 text-2xl font-bold text-blue-800">
+            {metrics.reviewCount} <span className="text-xs font-normal text-blue-600">đơn</span>
+          </p>
         </div>
 
         <div className="rounded-xl border border-terracotta-200 bg-terracotta-50/50 p-3.5 shadow-subtle">
           <div className="flex items-center justify-between text-xs text-terracotta-700">
-            <span>Ưu tiên GẤP</span>
+            <span>Đơn hàng GẤP</span>
             <Flame className="h-3.5 w-3.5 text-terracotta-500" />
           </div>
-          <p className="mt-1 text-2xl font-bold text-terracotta-700">{metrics.urgentCount} <span className="text-xs font-normal text-terracotta-600">mẻ</span></p>
-        </div>
-
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 shadow-subtle">
-          <div className="flex items-center justify-between text-xs text-amber-800">
-            <span>Cần kiểm tra AI</span>
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-          </div>
-          <p className="mt-1 text-2xl font-bold text-amber-800">{metrics.reviewCount} <span className="text-xs font-normal text-amber-700">mẻ</span></p>
+          <p className="mt-1 text-2xl font-bold text-terracotta-700">
+            {metrics.urgentCount} <span className="text-xs font-normal text-terracotta-600">mẻ</span>
+          </p>
         </div>
 
         <div className="rounded-xl border border-clay-200 bg-white p-3.5 shadow-subtle">
@@ -220,67 +246,79 @@ export default function KanbanBoard() {
             <span>Tổng sản lượng</span>
             <Scale className="h-3.5 w-3.5 text-clay-400" />
           </div>
-          <p className="mt-1 text-2xl font-bold text-clay-900">{metrics.totalPieces} <span className="text-xs font-normal text-clay-500">sản phẩm</span></p>
+          <p className="mt-1 text-2xl font-bold text-clay-900">
+            {metrics.totalPieces} <span className="text-xs font-normal text-clay-500">sản phẩm</span>
+          </p>
         </div>
       </div>
 
-      {/* ─── Filter & Search Bar ─── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-clay-200 bg-white p-3 shadow-subtle">
-        {/* Filter buttons */}
-        <div className="flex items-center gap-1 text-xs">
+      {/* ─── Navigation Tabs & Search ─── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-clay-200 bg-white p-3 shadow-subtle">
+        {/* Tabs */}
+        <div className="flex items-center gap-1.5 text-xs font-bold">
           <button
             type="button"
-            onClick={() => setFilterMode("all")}
-            className={`rounded-lg px-3 py-1.5 font-medium transition ${
-              filterMode === "all"
-                ? "bg-clay-800 text-white shadow-xs"
-                : "bg-clay-100 text-clay-700 hover:bg-clay-200"
+            onClick={() => setActiveTab("production")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 transition ${
+              activeTab === "production"
+                ? "bg-terracotta-500 text-white shadow-sm"
+                : "bg-clay-50 text-clay-700 hover:bg-clay-100"
             }`}
           >
-            Tất cả ({orders.length})
+            <Layers className="h-4 w-4" />
+            <span>Đang sản xuất ({metrics.productionCount})</span>
           </button>
+
           <button
             type="button"
-            onClick={() => setFilterMode("urgent")}
-            className={`rounded-lg px-3 py-1.5 font-medium transition ${
-              filterMode === "urgent"
-                ? "bg-terracotta-500 text-white shadow-xs"
-                : "bg-terracotta-50 text-terracotta-700 hover:bg-terracotta-100"
+            onClick={() => setActiveTab("review")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 transition ${
+              activeTab === "review"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "bg-blue-50/70 text-blue-800 hover:bg-blue-100"
             }`}
           >
-            Ưu tiên Gấp ({metrics.urgentCount})
+            <FileCheck className="h-4 w-4" />
+            <span>Chờ Quản lý duyệt ({metrics.reviewCount})</span>
+            {metrics.reviewCount > 0 && (
+              <span className="rounded-full bg-blue-100 text-blue-900 px-1.5 py-0.2 text-[10px] font-extrabold">
+                Mới
+              </span>
+            )}
           </button>
+
           <button
             type="button"
-            onClick={() => setFilterMode("needs_review")}
-            className={`rounded-lg px-3 py-1.5 font-medium transition ${
-              filterMode === "needs_review"
-                ? "bg-amber-600 text-white shadow-xs"
-                : "bg-amber-50 text-amber-800 hover:bg-amber-100"
+            onClick={() => setActiveTab("archive")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 transition ${
+              activeTab === "archive"
+                ? "bg-clay-800 text-white shadow-sm"
+                : "bg-clay-50 text-clay-700 hover:bg-clay-100"
             }`}
           >
-            Cần kiểm tra ({metrics.reviewCount})
+            <Archive className="h-4 w-4" />
+            <span>Hoàn thành & Lưu trữ ({metrics.completedCount})</span>
           </button>
         </div>
 
         {/* Search & Refresh */}
         <div className="flex items-center gap-2">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-clay-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-clay-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm mã mẻ, loại men..."
-              className="w-44 sm:w-56 rounded-lg border border-clay-300 bg-clay-50/50 py-1.5 pl-8 pr-3 text-xs text-clay-800 placeholder-clay-400 focus:border-terracotta-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
+              placeholder="Tìm mã mẻ, loại men, sản phẩm..."
+              className="w-48 sm:w-60 rounded-xl border border-clay-300 bg-clay-50/60 py-2 pl-9 pr-3 text-xs text-clay-800 placeholder-clay-400 focus:border-terracotta-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-clay-400 hover:text-clay-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-clay-400 hover:text-clay-600"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
@@ -288,30 +326,21 @@ export default function KanbanBoard() {
           <button
             type="button"
             onClick={() => fetchOrders(true)}
-            className="inline-flex items-center justify-center rounded-lg border border-clay-200 p-1.5 text-clay-600 hover:bg-clay-100 hover:text-clay-800 transition"
-            title="Làm mới dữ liệu (Tự động cập nhật mỗi 6 giây)"
+            className="inline-flex items-center justify-center rounded-xl border border-clay-200 p-2 text-clay-600 hover:bg-clay-100 hover:text-clay-800 transition"
+            title="Làm mới dữ liệu (Tự động polling mỗi 6s)"
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin text-terracotta-500" : ""}`} />
           </button>
         </div>
       </div>
 
-      {/* ─── Feedback Banner ─── */}
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 animate-fade-in flex items-center justify-between">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="text-red-500 hover:text-red-700">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
+      {/* ─── Alerts & Feedback Banner ─── */}
       {qcFeedback && (
         <div
-          className={`flex items-start justify-between rounded-xl p-4 text-sm animate-fade-in ${
+          className={`flex items-start justify-between rounded-2xl p-4 text-sm animate-fade-in ${
             qcFeedback.critical
-              ? "border border-red-300 bg-red-50 text-red-900"
-              : "border border-emerald-300 bg-emerald-50 text-emerald-900"
+              ? "border border-red-300 bg-red-50 text-red-900 shadow-sm"
+              : "border border-emerald-300 bg-emerald-50 text-emerald-900 shadow-sm"
           }`}
         >
           <div className="flex items-start gap-2.5">
@@ -326,282 +355,408 @@ export default function KanbanBoard() {
             type="button"
             onClick={() => setQcFeedback(null)}
             className="p-1 text-clay-400 hover:text-clay-700"
-            title="Đóng"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      {/* ─── 6-Stage Kanban Columns ─── */}
-      <div className="flex gap-4 overflow-x-auto pb-4 pt-1">
-        {byStage.map((col, colIdx) => (
-          <div
-            key={col.code}
-            className="flex w-[270px] min-w-[270px] flex-col rounded-2xl bg-clay-100/90 p-3 shadow-inner border border-clay-200/80"
-          >
-            {/* Column Header */}
-            <div className="mb-3 flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white shadow-xs">
-                  {getStageIcon(col.code)}
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-clay-800 leading-tight">
-                    {col.label}
-                  </h3>
-                  <span className="text-[10px] text-clay-500">Bước {colIdx + 1}/6</span>
-                </div>
-              </div>
-
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-clay-200 text-xs font-bold text-clay-700">
-                {col.orders.length}
+      {/* ═══════════════════════════════════════════════════════════ */}
+      {/* TAB 1: PENDING REVIEW SCREEN                               */}
+      {/* ═══════════════════════════════════════════════════════════ */}
+      {activeTab === "review" && (
+        <div className="space-y-4 animate-fade-in">
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 text-xs text-blue-900 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileCheck className="h-4 w-4 text-blue-700 shrink-0" />
+              <span>
+                <strong>Cổng kiểm duyệt của Quản lý xưởng:</strong> Đơn hàng mới tiếp nhận từ khách qua AI được đánh giá công suất tự động trước khi chính thức đưa vào sản xuất.
               </span>
             </div>
+          </div>
 
-            {/* Column Cards Container */}
-            <div className="flex flex-1 flex-col gap-3">
-              {col.orders.length === 0 && (
-                <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-clay-300 py-10 text-center">
-                  <span className="text-xs font-medium text-clay-400">Không có mẻ gốm</span>
-                  <span className="text-[10px] text-clay-400">ở công đoạn này</span>
-                </div>
-              )}
-
-              {col.orders.map((order) => {
-                const stageIdx = getStageIndex(order.currentStage);
+          {reviewOrders.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-clay-300 bg-white py-16 text-center">
+              <CheckCircle2 className="h-10 w-10 text-emerald-500 mb-2" />
+              <p className="text-sm font-bold text-clay-700">Tất cả đơn hàng đã được kiểm duyệt</p>
+              <p className="text-xs text-clay-400 mt-1">Không còn đơn nào đang chờ quản lý xem xét.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {reviewOrders.map((order) => {
+                const feasibility = order.feasibilityStatus ? FEASIBILITY_CONFIG[order.feasibilityStatus] : null;
 
                 return (
-                  <article
+                  <div
                     key={order.id}
-                    className={`group relative flex flex-col rounded-xl border bg-white p-3.5 shadow-subtle transition-all duration-200 hover:-translate-y-1 hover:shadow-cardHover ${
-                      order.status === "needs_review"
-                        ? "border-amber-300 bg-amber-50/40 ring-1 ring-amber-300/80"
-                        : "border-clay-200"
-                    } ${
-                      order.priority === "urgent"
-                        ? "border-terracotta-400 ring-2 ring-terracotta-500/80"
-                        : ""
-                    }`}
+                    className="flex flex-col justify-between rounded-2xl border border-clay-200 bg-white p-5 shadow-subtle hover:shadow-cardHover transition"
                   >
-                    {/* Card Top: Code & Priority Badge */}
-                    <div className="flex items-start justify-between gap-2">
-                      <a
-                        href={`/orders/${order.id}`}
-                        className="font-bold text-clay-900 transition hover:text-terracotta-600"
-                        title="Xem chi tiết & lịch sử mẻ gốm"
-                      >
-                        #{order.orderCode}
-                      </a>
-                      {order.priority === "urgent" && (
-                        <span className="inline-flex items-center gap-1 rounded bg-gradient-to-r from-terracotta-500 to-terracotta-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-xs animate-pulse">
-                          <Flame className="h-3 w-3" />
-                          GẤP
+                    <div>
+                      {/* Header */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base font-bold text-clay-900">#{order.orderCode}</span>
+                          {order.priority === "urgent" && (
+                            <span className="rounded bg-terracotta-500 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                              GẤP
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Status Badge */}
+                        <span className="rounded-full bg-blue-100 text-blue-800 border border-blue-200 px-2.5 py-0.5 text-[10px] font-bold">
+                          Chờ duyệt
                         </span>
-                      )}
-                    </div>
-
-                    {/* Product & Quantity */}
-                    <div className="mt-1.5 flex items-baseline justify-between text-sm">
-                      <span className="font-semibold capitalize text-clay-800">
-                        {order.productType}
-                      </span>
-                      <span className="font-bold text-terracotta-700">
-                        {order.quantity} <span className="text-xs font-normal text-clay-500">cái</span>
-                      </span>
-                    </div>
-
-                    {/* Mini Stage Progress Dots */}
-                    <div className="mt-2.5 flex items-center gap-1 border-t border-clay-100 pt-2">
-                      {STAGES.map((s, idx) => (
-                        <div
-                          key={s.code}
-                          className={`h-1 flex-1 rounded-full transition-all ${
-                            idx <= stageIdx ? "bg-terracotta-500" : "bg-clay-200"
-                          }`}
-                          title={`Công đoạn: ${s.label}`}
-                        />
-                      ))}
-                    </div>
-
-                    {/* Extracted Specifications */}
-                    <div className="mt-2 space-y-1 text-[11px] text-clay-600">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1 text-clay-400">
-                          <Palette className="h-3 w-3" />
-                          Men:
-                        </span>
-                        <span className="font-medium capitalize text-clay-700">{order.glazeType}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1 text-clay-400">
-                          <Flame className="h-3 w-3" />
-                          Nung lò:
-                        </span>
-                        <span className="font-medium text-clay-700">{order.firingTempCelsius}°C</span>
+
+                      {/* Prompt */}
+                      <p className="mt-2 text-xs italic text-clay-600 bg-clay-50 p-2.5 rounded-lg border border-clay-100">
+                        &ldquo;{order.rawDescription}&rdquo;
+                      </p>
+
+                      {/* Specifications */}
+                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-clay-700">
+                        <div>
+                          <span className="text-clay-400">Sản phẩm:</span>{" "}
+                          <strong>{getProductTypeVi(order.productType)}</strong>
+                        </div>
+                        <div>
+                          <span className="text-clay-400">Số lượng:</span>{" "}
+                          <strong>{order.quantity} cái</strong>
+                        </div>
+                        <div>
+                          <span className="text-clay-400">Men gốm:</span>{" "}
+                          <strong className="capitalize">{order.glazeType}</strong>
+                        </div>
+                        <div>
+                          <span className="text-clay-400">Nung lò:</span>{" "}
+                          <strong>{order.firingTempCelsius}°C</strong>
+                        </div>
+                        <div>
+                          <span className="text-clay-400">Đất sét:</span>{" "}
+                          <strong>~{order.clayEstimateKg} kg</strong>
+                        </div>
+                        <div>
+                          <span className="text-clay-400">Hạn giao:</span>{" "}
+                          <strong>{order.deadlineDays ? `${order.deadlineDays} ngày` : "Không gấp"}</strong>
+                        </div>
                       </div>
-                      {order.deadlineDays && (
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1 text-clay-400">
-                            <Clock className="h-3 w-3" />
-                            Hạn giao:
-                          </span>
-                          <span className="font-medium text-clay-700">{order.deadlineDays} ngày</span>
+
+                      {/* Feasibility Indicator */}
+                      {feasibility && (
+                        <div className={`mt-3 rounded-xl p-2.5 text-xs border ${feasibility.bg} ${feasibility.border} ${feasibility.text}`}>
+                          <div className="flex items-center gap-1.5 font-bold">
+                            {order.feasibilityStatus === "feasible" ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                            ) : order.feasibilityStatus === "at_risk" ? (
+                              <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                            ) : (
+                              <AlertOctagon className="h-3.5 w-3.5 text-red-600 shrink-0" />
+                            )}
+                            <span>Khả năng đáp ứng: {feasibility.label}</span>
+                          </div>
+                          {order.feasibilityNote && (
+                            <p className="mt-1 text-[11px] leading-tight opacity-90">{order.feasibilityNote}</p>
+                          )}
                         </div>
                       )}
                     </div>
 
-                    {/* Needs review warning */}
-                    {order.status === "needs_review" && (
-                      <div className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-amber-100/80 px-2 py-1 text-[11px] font-medium text-amber-900">
-                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                        <span>Cần kiểm tra dữ liệu AI</span>
-                      </div>
-                    )}
-
-                    {/* Card Actions */}
-                    <div className="mt-3 flex gap-1.5 pt-1">
-                      {col.code === "qc_packaging" && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQcModalOrder(order);
-                            setQcDefectCount(0);
-                          }}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 text-xs font-bold text-amber-800 shadow-xs transition hover:bg-amber-100"
-                        >
-                          <ClipboardCheck className="h-3.5 w-3.5 text-amber-700" />
-                          <span>Ghi nhận QC</span>
-                        </button>
-                      )}
-
-                      {getNextStage(order.currentStage) && order.status === "active" && (
-                        <button
-                          type="button"
-                          onClick={() => handleAdvance(order)}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-clay-200 bg-clay-50 py-1.5 text-xs font-semibold text-clay-700 transition hover:border-terracotta-400 hover:bg-terracotta-50 hover:text-terracotta-700"
-                        >
-                          <span>Chuyển tiếp</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-
-                      <a
-                        href={`/orders/${order.id}`}
-                        className="inline-flex items-center justify-center rounded-lg border border-clay-200 bg-white px-2 py-1.5 text-xs font-medium text-clay-600 transition hover:bg-clay-50 hover:text-clay-800"
-                        title="Chi tiết"
+                    {/* Actions */}
+                    <div className="mt-4 flex items-center gap-2 border-t border-clay-100 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => setReviewModalOrder(order)}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-clay-300 bg-white py-2 text-xs font-semibold text-clay-700 hover:bg-clay-50 transition"
                       >
-                        Chi tiết
-                      </a>
+                        <FileEdit className="h-3.5 w-3.5 text-clay-500" />
+                        <span>Sửa / Kiểm tra</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleQuickApprove(order)}
+                        disabled={order.feasibilityStatus === "not_feasible"}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-terracotta-500 to-terracotta-600 py-2 text-xs font-bold text-white shadow-sm hover:from-terracotta-600 hover:to-terracotta-700 transition disabled:opacity-50"
+                        title={order.feasibilityStatus === "not_feasible" ? "Cần duyệt vượt hạn mức trước" : "Duyệt nhanh vào sản xuất"}
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        <span>Duyệt đơn</span>
+                      </button>
                     </div>
-                  </article>
+                  </div>
                 );
               })}
             </div>
-          </div>
-        ))}
-      </div>
+          )}
+        </div>
+      )}
 
-      {/* ─── QC Inspection Modal ─── */}
-      {qcModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="w-full max-w-md rounded-2xl border border-clay-200 bg-white p-6 shadow-modal">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
-                  <ClipboardCheck className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-clay-800">
-                    Kiểm định QC mẻ #{qcModalOrder.orderCode}
-                  </h3>
-                  <p className="text-xs text-clay-500">
-                    Công đoạn 6: Kiểm tra chất lượng & Đóng gói
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setQcModalOrder(null)}
-                className="rounded-full p-1 text-clay-400 hover:bg-clay-100 hover:text-clay-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Spec summary */}
-            <div className="mt-4 rounded-xl bg-clay-50 p-3 text-xs text-clay-700 space-y-1">
-              <div className="flex justify-between">
-                <span>Tổng số lượng mẻ:</span>
-                <strong className="text-clay-900">{qcModalOrder.quantity} sản phẩm</strong>
-              </div>
-              <div className="flex justify-between">
-                <span>Ngưỡng cảnh báo đỏ (&gt;10%):</span>
-                <strong className="text-red-700">&gt; {Math.ceil(qcModalOrder.quantity * 0.1)} cái lỗi</strong>
-              </div>
-            </div>
-
-            <form onSubmit={handleQcSubmit} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-clay-700">
-                  Số lượng sản phẩm phát hiện lỗi (nứt men, biến dạng...):
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max={qcModalOrder.quantity}
-                  value={qcDefectCount}
-                  onChange={(e) => setQcDefectCount(Math.max(0, parseInt(e.target.value) || 0))}
-                  className="mt-1.5 w-full rounded-xl border border-clay-300 px-3.5 py-2.5 text-sm font-medium focus:border-terracotta-500 focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
-                  autoFocus
-                  required
-                />
-
-                {/* Real-time defect calculation */}
-                <div className="mt-2 flex items-center justify-between rounded-lg bg-clay-100/70 px-3 py-2 text-xs">
-                  <span className="text-clay-600">Tỷ lệ lỗi ước tính:</span>
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <span className={qcDefectCount / qcModalOrder.quantity > 0.1 ? "text-red-700" : "text-emerald-700"}>
-                      {qcModalOrder.quantity > 0
-                        ? ((qcDefectCount / qcModalOrder.quantity) * 100).toFixed(1)
-                        : 0}
-                      %
-                    </span>
-                    {qcDefectCount / qcModalOrder.quantity > 0.1 ? (
-                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] text-red-700 font-bold">
-                        VƯỢT NGƯỠNG (BÁO ĐỎ TELEGRAM)
-                      </span>
-                    ) : (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700 font-medium">
-                        AN TOÀN
-                      </span>
-                    )}
+      {/* ═══════════════════════════════════════════════════════════ */}
+      {/* TAB 2: IN PRODUCTION (6-STAGE KANBAN)                      */}
+      {/* ═══════════════════════════════════════════════════════════ */}
+      {activeTab === "production" && (
+        <div className="flex gap-4 overflow-x-auto pb-4 pt-1 animate-fade-in">
+          {byStage.map((col, colIdx) => (
+            <div
+              key={col.code}
+              className="flex w-[275px] min-w-[275px] flex-col rounded-2xl bg-clay-100/90 p-3 shadow-inner border border-clay-200/80"
+            >
+              {/* Column Header */}
+              <div className="mb-3 flex items-center justify-between px-1">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white shadow-xs">
+                    {getStageIcon(col.code)}
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-clay-800 leading-tight">
+                      {col.label}
+                    </h3>
+                    <span className="text-[10px] text-clay-500">Bước {colIdx + 1}/6</span>
                   </div>
                 </div>
+
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-clay-200 text-xs font-bold text-clay-700">
+                  {col.orders.length}
+                </span>
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setQcModalOrder(null)}
-                  className="rounded-xl border border-clay-300 px-4 py-2.5 text-xs font-medium text-clay-700 hover:bg-clay-50"
-                  disabled={qcSubmitting}
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={qcSubmitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta-500 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-terracotta-600 disabled:opacity-50 transition"
-                >
-                  <ClipboardCheck className="h-4 w-4" />
-                  <span>{qcSubmitting ? "Đang lưu và gửi thông báo…" : "Xác nhận & Ghi nhận QC"}</span>
-                </button>
+              {/* Column Cards */}
+              <div className="flex flex-1 flex-col gap-3">
+                {col.orders.length === 0 && (
+                  <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-clay-300 py-10 text-center">
+                    <span className="text-xs font-medium text-clay-400">Không có mẻ gốm</span>
+                    <span className="text-[10px] text-clay-400">ở công đoạn này</span>
+                  </div>
+                )}
+
+                {col.orders.map((order) => {
+                  const stageIdx = getStageIndex(order.currentStage);
+                  const next = getNextStage(order.currentStage);
+
+                  return (
+                    <article
+                      key={order.id}
+                      className={`group relative flex flex-col rounded-2xl border bg-white p-3.5 shadow-subtle transition-all duration-200 hover:-translate-y-1 hover:shadow-cardHover ${
+                        order.priority === "urgent"
+                          ? "border-terracotta-400 ring-2 ring-terracotta-500/80"
+                          : "border-clay-200"
+                      }`}
+                    >
+                      {/* Top: Code & Badges */}
+                      <div className="flex items-start justify-between gap-2">
+                        <a
+                          href={`/orders/${order.id}`}
+                          className="font-bold text-clay-900 transition hover:text-terracotta-600"
+                          title="Xem chi tiết & lịch sử mẻ gốm"
+                        >
+                          #{order.orderCode}
+                        </a>
+                        <div className="flex items-center gap-1">
+                          {order.priority === "urgent" && (
+                            <span className="inline-flex items-center gap-1 rounded bg-gradient-to-r from-terracotta-500 to-terracotta-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-xs">
+                              <Flame className="h-3 w-3" />
+                              GẤP
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Product Type & Quantity in Vietnamese */}
+                      <div className="mt-1.5 flex items-baseline justify-between text-sm">
+                        <span className="font-semibold text-clay-800">
+                          {getProductTypeVi(order.productType)}
+                        </span>
+                        <span className="font-bold text-terracotta-700">
+                          {order.quantity} <span className="text-xs font-normal text-clay-500">cái</span>
+                        </span>
+                      </div>
+
+                      {/* Mini Stage Progress Dots */}
+                      <div className="mt-2.5 flex items-center gap-1 border-t border-clay-100 pt-2">
+                        {STAGES.map((s, idx) => (
+                          <div
+                            key={s.code}
+                            className={`h-1 flex-1 rounded-full transition-all ${
+                              idx <= stageIdx ? "bg-terracotta-500" : "bg-clay-200"
+                            }`}
+                            title={`Công đoạn: ${s.label}`}
+                          />
+                        ))}
+                      </div>
+
+                      {/* Details */}
+                      <div className="mt-2 space-y-1 text-[11px] text-clay-600">
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1 text-clay-400">
+                            <Palette className="h-3 w-3" />
+                            Men:
+                          </span>
+                          <span className="font-medium capitalize text-clay-700">{order.glazeType}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1 text-clay-400">
+                            <Flame className="h-3 w-3" />
+                            Nung lò:
+                          </span>
+                          <span className="font-medium text-clay-700">{order.firingTempCelsius}°C</span>
+                        </div>
+                        {order.deadlineDays && (
+                          <div className="flex items-center justify-between">
+                            <span className="flex items-center gap-1 text-clay-400">
+                              <Clock className="h-3 w-3" />
+                              Hạn giao:
+                            </span>
+                            <span className="font-medium text-clay-700">{order.deadlineDays} ngày</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card Actions */}
+                      <div className="mt-3 flex gap-1.5 pt-1">
+                        {col.code === "qc_packaging" && (
+                          <button
+                            type="button"
+                            onClick={() => setQcModalOrder(order)}
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 py-1.5 text-xs font-bold text-amber-800 shadow-xs transition hover:bg-amber-100"
+                          >
+                            <ClipboardCheck className="h-3.5 w-3.5 text-amber-700" />
+                            <span>Ghi nhận QC</span>
+                          </button>
+                        )}
+
+                        {next && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmStageOrder(order);
+                              setConfirmNextStage(next);
+                            }}
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-clay-200 bg-clay-50 py-1.5 text-xs font-semibold text-clay-700 transition hover:border-terracotta-400 hover:bg-terracotta-50 hover:text-terracotta-700"
+                          >
+                            <span>Chuyển tiếp</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+
+                        <a
+                          href={`/orders/${order.id}`}
+                          className="inline-flex items-center justify-center rounded-xl border border-clay-200 bg-white px-2 py-1.5 text-xs font-medium text-clay-600 transition hover:bg-clay-50 hover:text-clay-800"
+                          title="Xem chi tiết & nhật ký sản xuất"
+                        >
+                          Chi tiết
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-            </form>
-          </div>
+            </div>
+          ))}
         </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════ */}
+      {/* TAB 3: ARCHIVE & COMPLETED                                 */}
+      {/* ═══════════════════════════════════════════════════════════ */}
+      {activeTab === "archive" && (
+        <div className="space-y-4 animate-fade-in">
+          {archiveOrders.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-clay-300 bg-white py-16 text-center">
+              <Archive className="h-10 w-10 text-clay-300 mb-2" />
+              <p className="text-sm font-bold text-clay-700">Chưa có mẻ gốm nào trong kho lưu trữ</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {archiveOrders.map((order) => {
+                const isCompleted = order.status === "completed";
+                const isRejected = order.status === "rejected";
+
+                return (
+                  <div
+                    key={order.id}
+                    className="flex flex-col justify-between rounded-2xl border border-clay-200 bg-white p-5 shadow-subtle"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-base font-bold text-clay-900">#{order.orderCode}</span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            isCompleted
+                              ? "bg-emerald-100 text-emerald-800"
+                              : isRejected
+                                ? "bg-red-100 text-red-800"
+                                : "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {isCompleted ? "Đã hoàn thành" : isRejected ? "Đã từ chối" : "Đã hủy"}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 space-y-1 text-xs text-clay-700">
+                        <p>Sản phẩm: <strong>{getProductTypeVi(order.productType)}</strong></p>
+                        <p>Số lượng ban đầu: <strong>{order.quantity} cái</strong></p>
+                        {order.passedQuantity != null && (
+                          <p>Số lượng xuất xưởng: <strong className="text-emerald-700">{order.passedQuantity} cái</strong></p>
+                        )}
+                        {order.scrapQuantity ? (
+                          <p>Phế phẩm hủy: <strong className="text-red-700">{order.scrapQuantity} cái</strong></p>
+                        ) : null}
+                        {order.rejectionReason && (
+                          <p className="text-xs text-red-700 italic">Lý do từ chối: {order.rejectionReason}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 border-t border-clay-100 pt-3">
+                      <a
+                        href={`/orders/${order.id}`}
+                        className="inline-flex w-full items-center justify-center rounded-xl border border-clay-200 bg-clay-50 py-2 text-xs font-semibold text-clay-700 hover:bg-clay-100 transition"
+                      >
+                        Xem chi tiết & Nhật ký kiểm toán
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── MODALS ─── */}
+      {/* 1. Review & Edit Modal */}
+      {reviewModalOrder && (
+        <ReviewAndEditModal
+          order={reviewModalOrder}
+          onClose={() => setReviewModalOrder(null)}
+          onSuccess={() => fetchOrders()}
+        />
+      )}
+
+      {/* 2. Stage Confirmation Modal */}
+      {confirmStageOrder && confirmNextStage && (
+        <StageConfirmModal
+          order={confirmStageOrder}
+          nextStage={confirmNextStage}
+          onClose={() => {
+            setConfirmStageOrder(null);
+            setConfirmNextStage(null);
+          }}
+          onSuccess={() => fetchOrders()}
+        />
+      )}
+
+      {/* 3. QC Decision Modal (with Rework/Scrap) */}
+      {qcModalOrder && (
+        <QcDecisionModal
+          order={qcModalOrder}
+          onClose={() => setQcModalOrder(null)}
+          onSuccess={(fb) => {
+            setQcFeedback(fb);
+            fetchOrders();
+          }}
+        />
       )}
     </div>
   );
