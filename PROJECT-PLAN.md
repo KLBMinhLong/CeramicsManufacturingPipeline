@@ -399,50 +399,51 @@ curl -X POST http://localhost:3000/api/orders/{id}/qc-result \
 
 ### 2.2 Feasibility & Capacity Planning
 
-**Status:** 🟡 In Progress (85% complete)  
+**Status:** 🟢 Completed (100%)  
 **Priority:** P0 (Prevents deadline failures)  
 **Estimated:** 5 days  
 **Business Value:** HIGH - Realistic scheduling
 
 **Scope:**
-- Capacity configuration per stage (table `CapacityConfig`)
+- Capacity configuration per stage (table `CapacityConfig` + seed script `prisma/seed.ts`)
 - Feasibility calculation (FEASIBLE/AT_RISK/NOT_FEASIBLE/OVERRIDDEN)
 - Committed quantity tracking across active in-production orders
-- Manager override with reason & endpoint `GET /api/orders/:id/feasibility`
+- Manager capacity settings (`CapacityConfigModal.tsx`) & API `GET / PATCH /api/capacity`
+- Order deep feasibility analysis modal (`FeasibilityDetailModal.tsx`)
 
 **Implementation Checklist:**
 
 **Phase A: Data Model (3 hours)**
 - [x] Create `CapacityConfig` table
-- [x] Add feasibility fields to Order
-  - [x] `feasibilityStatus`
-  - [x] `feasibilityNote`
-  - [x] `overriddenBy`, `overrideReason`
-- [x] Seed default capacity values on boot
+- [x] Add feasibility fields to Order (`feasibilityStatus`, `feasibilityNote`, `overriddenBy`, `overrideReason`)
+- [x] Create `prisma/seed.ts` for database seeding (`npm run db:seed`)
+- [x] Auto-seed default capacity values on server boot
 
 **Phase B: Calculation Engine (8 hours)**
 - [x] Implement bottleneck calculation per 6 stages
 - [x] Implement committed quantity aggregation from active batches
 - [x] Implement feasibility status logic (feasible, at_risk, not_feasible)
-- [x] Write comprehensive unit tests
+- [x] Dynamic workshop lead-time calculation
 
 **Phase C: Backend API (4 hours)**
 - [x] `GET /api/orders/:id/feasibility` endpoint
 - [x] `POST /api/orders/:id/override-feasibility` endpoint
-- [x] Integrate with order creation & edit flow
-- [x] Manager-only authorization logic
+- [x] `GET /api/capacity` endpoint (list stage capacities & live load)
+- [x] `PATCH /api/capacity` endpoint (update daily capacity)
 
 **Phase D: Frontend UI (8 hours)**
-- [x] Feasibility indicator on review screen & Kanban cards
+- [x] `CapacityConfigModal.tsx` - live capacity limits and utilization percentage bars
+- [x] `FeasibilityDetailModal.tsx` - deep bottleneck analytics & direct override action
+- [x] Feasibility indicators on Kanban cards & Order Detail page
 - [x] Color-coded badges (green/yellow/red/purple)
 - [x] Bottleneck explanation accordion breakdown
-- [x] Override form modal with reason field
 
 **Phase E: Testing (3 hours)**
 - [x] Test: FEASIBLE order with plenty of buffer
 - [x] Test: AT_RISK order near capacity
 - [x] Test: NOT_FEASIBLE rejected without override
 - [x] Test: NOT_FEASIBLE overridden with reason
+- [x] Test: Capacity config update & real-time load recalculation
 
 ---
 

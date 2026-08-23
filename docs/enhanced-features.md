@@ -1,8 +1,8 @@
 # Enhanced Features (Implemented & Roadmap)
 
-> **Status**: 4/11 features IMPLEMENTED (80-95% complete)
+> **Status**: 4/11 features IMPLEMENTED (80-100% complete)
 > - ✅ Manager Approval (90%)
-> - ✅ Feasibility (85%)  
+> - ✅ Feasibility & Capacity Planning (100%)  
 > - ✅ Rework/Scrap (80%)
 > - ✅ Production Logs (95%)
 > 
