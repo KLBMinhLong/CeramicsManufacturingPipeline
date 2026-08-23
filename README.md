@@ -156,8 +156,8 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gom_thu_duc
 GEMINI_API_KEY=AIzaSyD_your_gemini_api_key_here
 
 # 3. Telegram Bot Configuration (Lấy từ @BotFather trên Telegram)
-TELEGRAM_BOT_TOKEN=8554311986:AAHI_jrfoPJ5pdu9eVf0mO0VkkhzSRab9Js
-TELEGRAM_CHAT_ID=-1003900373052
+TELEGRAM_BOT_TOKEN=123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ_example
+TELEGRAM_CHAT_ID=-1001234567890
 
 # 4. (Tùy chọn) Danh sách Telegram ID của Admin
 TELEGRAM_ADMIN_IDS=123456789

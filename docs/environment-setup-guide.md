@@ -12,8 +12,8 @@ Tài liệu này hướng dẫn chi tiết từng bước cách lấy các API K
 | :--- | :---: | :--- | :--- |
 | `DATABASE_URL` | **Có** | `postgresql://postgres:postgres@localhost:5432/gom_thu_duc` | Chuỗi kết nối đến cơ sở dữ liệu PostgreSQL |
 | `GEMINI_API_KEY` | **Có** | `AIzaSyD...` | API Key của Google Gemini dùng để bóc tách đơn hàng tiếng Việt |
-| `TELEGRAM_BOT_TOKEN` | **Có** | `8554311986:AAHI_jrfoPJ5pdu9...` | Token điều khiển Telegram Bot lấy từ `@BotFather` |
-| `TELEGRAM_CHAT_ID` | **Có** | `-1003900373052` | ID của Nhóm Chat Telegram nhận thông báo & điều phối |
+| `TELEGRAM_BOT_TOKEN` | **Có** | `123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ_example` | Token điều khiển Telegram Bot lấy từ `@BotFather` |
+| `TELEGRAM_CHAT_ID` | **Có** | `-1001234567890` | ID của Nhóm Chat Telegram nhận thông báo & điều phối |
 | `TELEGRAM_ADMIN_IDS` | *Tùy chọn* | `123456789,987654321` | Danh sách Telegram User ID mặc định có quyền `ADMIN` |
 | `PORT` | *Tùy chọn* | `4000` | Cổng khởi chạy máy chủ Backend (Mặc định: 4000) |
 | `TELEGRAM_WEBHOOK_URL` | *Tùy chọn* | `https://api.xuonggom.vn/api/telegram/webhook` | Webhook URL khi deploy Production (Ở Dev dùng Polling tự động) |
@@ -46,7 +46,7 @@ Hệ thống sử dụng **Google Gemini Flash** để bóc tách thông số đ
 ### A. Lấy `TELEGRAM_BOT_TOKEN`
 1. Mở ứng dụng Telegram, tìm kiếm **`@BotFather`** (tài khoản chính chủ có dấu tích xanh).
 2. Gửi lệnh `/newbot` $\rightarrow$ Nhập tên bot (Name) $\rightarrow$ Nhập username bot kết thúc bằng `bot` (VD: `xuong_gom_bot`).
-3. `@BotFather` sẽ trả về token có dạng: `8554311986:AAHI_jrfoPJ5pdu9eVf0mO0VkkhzSRab9Js`.
+3. `@BotFather` sẽ trả về token có dạng: `123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ_example`.
 4. Dán token này vào biến `TELEGRAM_BOT_TOKEN` trong `backend/.env`.
 5. **Cực kỳ quan trọng**: Trong chat với `@BotFather`, gửi lệnh `/setprivacy` $\rightarrow$ Chọn Bot vừa tạo $\rightarrow$ Chọn **`Disable`** để Bot có thể nhận lệnh trong nhóm chat!
 
@@ -96,8 +96,8 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gom_thu_duc
 GEMINI_API_KEY=AIzaSyD_your_gemini_api_key_here
 
 # 3. Telegram Bot Configuration
-TELEGRAM_BOT_TOKEN=8554311986:AAHI_jrfoPJ5pdu9eVf0mO0VkkhzSRab9Js
-TELEGRAM_CHAT_ID=-1003900373052
+TELEGRAM_BOT_TOKEN=123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ_example
+TELEGRAM_CHAT_ID=-1001234567890
 TELEGRAM_ADMIN_IDS=123456789
 
 # 4. Server Port
