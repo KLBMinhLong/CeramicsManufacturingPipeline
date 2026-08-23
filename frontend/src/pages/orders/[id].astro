@@ -2,12 +2,6 @@
 import Layout from "../../layouts/Layout.astro";
 import OrderDetailView from "../../components/OrderDetail";
 
-export function getStaticPaths() {
-  return [
-    { params: { id: "preview" } },
-  ];
-}
-
 const { id } = Astro.params;
 ---
 
