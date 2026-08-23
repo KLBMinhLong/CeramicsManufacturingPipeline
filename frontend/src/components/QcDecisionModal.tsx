@@ -7,6 +7,9 @@ import {
   AlertOctagon,
   CheckCircle2,
   Layers,
+  Palette,
+  Droplets,
+  Flame,
 } from "lucide-react";
 import { api, type Order, type StageCode } from "../lib/api";
 import { getProductTypeVi, STAGE_NAMES_VI } from "../lib/constants";
@@ -16,6 +19,33 @@ interface QcDecisionModalProps {
   onClose: () => void;
   onSuccess: (feedbackMessage: { text: string; critical: boolean }) => void;
 }
+
+const REWORK_STAGES: { code: StageCode; label: string; desc: string; icon: typeof Layers }[] = [
+  {
+    code: "glazing",
+    label: "Tráng men",
+    desc: "Lỗi rạn men, men không đều, men thiếu bóng",
+    icon: Droplets,
+  },
+  {
+    code: "firing",
+    label: "Nung lò lại",
+    desc: "Nung dặm bổ sung, gia nhiệt khử tạp chất",
+    icon: Flame,
+  },
+  {
+    code: "decorating",
+    label: "Vẽ họa tiết lại",
+    desc: "Lỗi lem màu vẽ, họa tiết thiếu nét hoa văn",
+    icon: Palette,
+  },
+  {
+    code: "forming",
+    label: "Tạo hình mộc lại",
+    desc: "Lỗi vỡ xương gốm, nứt chân đế, méo mộc",
+    icon: Layers,
+  },
+];
 
 export default function QcDecisionModal({
   order,
@@ -41,7 +71,7 @@ export default function QcDecisionModal({
       setError(null);
 
       // 1. Luôn ghi nhận kết quả QC vào hệ thống
-      const alertRes = await api.submitQc(order.id, defectCount);
+      await api.submitQc(order.id, defectCount);
 
       // 2. Nếu có lỗi vượt ngưỡng và chọn Rework hoặc Scrap
       if (isCritical) {
@@ -53,7 +83,7 @@ export default function QcDecisionModal({
             actionReason.trim() || `Lỗi QC ${defectCount} sản phẩm (${(defectRate * 100).toFixed(0)}%)`
           );
           onSuccess({
-            text: `Đã kích hoạt LÀM LẠI ${defectCount} sản phẩm về công đoạn "${STAGE_NAMES_VI[reworkStage]}". Đã gửi thông báo Telegram.`,
+            text: `Đã kích hoạt LÀM LẠI ${defectCount} sản phẩm về công đoạn "${STAGE_NAMES_VI[reworkStage]}". Đã phát thông báo Telegram.`,
             critical: true,
           });
           onClose();
@@ -89,9 +119,9 @@ export default function QcDecisionModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in overflow-y-auto">
-      <div className="my-8 w-full max-w-lg rounded-2xl border border-clay-200 bg-white p-6 shadow-modal">
+      <div className="my-8 w-full max-w-xl rounded-2xl border border-clay-200 bg-white p-6 shadow-modal">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-clay-100 pb-3">
+        <div className="flex items-center justify-between border-b border-clay-100 pb-3.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
               <ClipboardCheck className="h-5 w-5" />
@@ -118,7 +148,7 @@ export default function QcDecisionModal({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label className="block text-xs font-bold text-clay-700">
-              Số lượng sản phẩm phát hiện lỗi sau khi nung:
+              Số lượng sản phẩm phát hiện lỗi sau khi nung (Defect Count):
             </label>
             <input
               type="number"
@@ -141,7 +171,7 @@ export default function QcDecisionModal({
 
             {/* Live defect rate meter */}
             <div className="mt-2 flex items-center justify-between rounded-xl bg-clay-50 p-3 border border-clay-200 text-xs">
-              <span className="text-clay-600 font-medium">Tỷ lệ lỗi ước tính:</span>
+              <span className="text-clay-600 font-medium">Tỷ lệ lỗi thực tế:</span>
               <div className="flex items-center gap-2">
                 <span className={`text-sm font-bold ${isCritical ? "text-red-700" : "text-emerald-700"}`}>
                   {(defectRate * 100).toFixed(1)}% ({defectCount}/{order.quantity})
@@ -161,10 +191,10 @@ export default function QcDecisionModal({
 
           {/* Rework or Scrap Workflow when critical defect occurs */}
           {isCritical && (
-            <div className="rounded-xl border border-red-200 bg-red-50/60 p-4 space-y-3">
+            <div className="rounded-2xl border border-red-200 bg-red-50/60 p-4 space-y-3.5 animate-fade-in">
               <div className="flex items-center gap-2 text-xs font-bold text-red-900">
                 <AlertOctagon className="h-4 w-4 text-red-600 shrink-0" />
-                <span>Quy trình xử lý phế phẩm & lỗi vượt ngưỡng (MES Workflow):</span>
+                <span>Quy trình xử lý phế phẩm & làm lại (MES Rework / Scrap Workflow):</span>
               </div>
 
               {/* Radio options */}
@@ -196,22 +226,45 @@ export default function QcDecisionModal({
                 </button>
               </div>
 
-              {/* Rework stage selector */}
+              {/* Visual Rework stage selector */}
               {actionType === "rework" && (
                 <div className="space-y-2 pt-1">
                   <label className="block text-xs font-bold text-clay-800">
-                    Chọn công đoạn quay lại làm lại:
+                    Chọn công đoạn chuyển lùi để sửa chữa / làm lại:
                   </label>
-                  <select
-                    value={reworkStage}
-                    onChange={(e) => setReworkStage(e.target.value as StageCode)}
-                    className="w-full rounded-lg border border-clay-300 bg-white px-3 py-2 text-xs font-medium focus:border-terracotta-500 focus:outline-none"
-                  >
-                    <option value="glazing">Tráng men (Lỗi nứt men, men không đều)</option>
-                    <option value="firing">Nung lò lại (Nung dặm nhiệt độ)</option>
-                    <option value="decorating">Vẽ họa tiết lại (Lỗi lem màu vẽ)</option>
-                    <option value="forming">Tạo hình mộc lại (Lỗi vỡ, nứt mộc)</option>
-                  </select>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {REWORK_STAGES.map((stg) => {
+                      const IconComp = stg.icon;
+                      const isSelected = reworkStage === stg.code;
+
+                      return (
+                        <button
+                          key={stg.code}
+                          type="button"
+                          onClick={() => setReworkStage(stg.code)}
+                          className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${
+                            isSelected
+                              ? "border-terracotta-500 bg-white shadow-xs ring-2 ring-terracotta-500/20 text-clay-900"
+                              : "border-clay-200 bg-white/70 hover:bg-white text-clay-700"
+                          }`}
+                        >
+                          <div
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                              isSelected ? "bg-terracotta-100 text-terracotta-700" : "bg-clay-100 text-clay-500"
+                            }`}
+                          >
+                            <IconComp className="h-3.5 w-3.5" />
+                          </div>
+                          <div>
+                            <span className="block text-xs font-bold">{stg.label}</span>
+                            <span className="block text-[10px] text-clay-500 leading-tight mt-0.5">
+                              {stg.desc}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 

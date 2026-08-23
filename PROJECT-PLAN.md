@@ -489,14 +489,14 @@ curl -X POST http://localhost:3000/api/orders/{id}/qc-result \
 
 ### 2.4 Rework & Scrap Handling
 
-**Status:** 🟡 In Progress (80% complete)  
+**Status:** 🟢 Completed (100%)  
 **Priority:** P1 (Critical for QC workflow)  
 **Estimated:** 3 days  
 **Business Value:** HIGH - Actually handle failed QC
 
 **Scope:**
 - QC decision: REWORK vs SCRAP
-- Rework: reset batch to target step (`glazing`, `firing`, `decorating`, `forming`)
+- Rework: visual selection of target stage (`glazing`, `firing`, `decorating`, `forming`) with defect descriptions
 - Scrap: reduce output quantity (`passedQuantity = quantity - scrapQuantity`), complete batch
 - Manager decision flow & Telegram notification
 
@@ -517,7 +517,7 @@ curl -X POST http://localhost:3000/api/orders/{id}/qc-result \
 
 **Phase C: Frontend UI (6 hours)**
 - [x] QC decision modal (`QcDecisionModal.tsx`, trigger on >10% defect)
-- [x] Rework option: target step dropdown + reason
+- [x] Rework option: rich visual target stage cards + reason input
 - [x] Scrap option: quantity input + reason
 - [x] Update Kanban after rework (move card back to column)
 - [x] Archive tab for completed scrap batches
@@ -528,11 +528,11 @@ curl -X POST http://localhost:3000/api/orders/{id}/qc-result \
 - [x] E2E workflow testing (10/10 automated tests PASS)
 
 **Definition of Done:**
-- [ ] QC failure triggers decision modal
-- [ ] Rework resets batch to selected stage
-- [ ] Scrap reduces quantity correctly
-- [ ] All decisions create audit trail
-- [ ] Workers notified via Telegram
+- [x] QC failure triggers decision modal
+- [x] Rework resets batch to selected stage
+- [x] Scrap reduces quantity correctly
+- [x] All decisions create audit trail
+- [x] Workers notified via Telegram
 
 **Dependencies:**
 - Manager approval workflow (for authorization)
