@@ -9,7 +9,7 @@ import {
 import { notifyCriticalDefect, notifyStageCompleted, sendTelegramAlert } from "./telegram.service.js";
 import { calculateFeasibility } from "./feasibility.service.js";
 import { estimateClayKg, resolveFiringTemp, resolvePriority } from "./order-defaults.js";
-import type { EditOrderBody } from "../schemas/order.schema.js";
+import { type EditOrderBody, PRODUCT_TYPE_MAP } from "../schemas/order.schema.js";
 
 export class OrderNotFoundError extends Error {
   constructor() {
@@ -81,6 +81,7 @@ export async function softDeleteOrder(id: string): Promise<void> {
     data: {
       orderId: id,
       actor: "Quản lý xưởng",
+      actorType: "USER",
       action: "ORDER_DELETED",
       note: "Đơn hàng đã được xóa mềm (soft-delete)",
     },
@@ -125,6 +126,7 @@ export async function approveOrder(
       data: {
         orderId,
         actor: approvedBy,
+        actorType: "USER",
         action: "MANAGER_APPROVED",
         note: note ? `Đã duyệt đơn: ${note}` : "Quản lý xưởng đã phê duyệt đơn vào sản xuất",
       },
@@ -181,6 +183,7 @@ export async function rejectOrder(
     data: {
       orderId,
       actor: rejectedBy,
+      actorType: "USER",
       action: "MANAGER_REJECTED",
       note: `Từ chối đơn hàng: ${reason}`,
     },
@@ -244,6 +247,7 @@ export async function editOrder(
     data: {
       orderId,
       actor,
+      actorType: "USER",
       action: "ORDER_EDITED",
       note: data.note || `Đã chỉnh sửa thông số: ${quantity} ${productType}, men ${glazeType}, nung ${firingTempCelsius}°C`,
     },
@@ -279,6 +283,7 @@ export async function overrideFeasibility(
     data: {
       orderId,
       actor: overriddenBy,
+      actorType: "USER",
       action: "FEASIBILITY_OVERRIDDEN",
       note: `Xác nhận vượt hạn mức: ${reason}`,
     },
@@ -330,6 +335,7 @@ export async function advanceStage(
       data: {
         orderId,
         actor,
+        actorType: "USER",
         action: "STAGE_TRANSITION",
         note: note
           ? `${STAGE_LABELS_VI[order.currentStage]} → ${STAGE_LABELS_VI[toStage]} (${note})`
@@ -406,6 +412,7 @@ export async function recordQcResult(
     data: {
       orderId,
       actor,
+      actorType: "USER",
       action: isCritical ? "QC_FAILED_CRITICAL" : "QC_PASSED",
       note: isCritical
         ? `Ghi nhận QC: ${defectCount}/${order.quantity} lỗi (${(defectRate * 100).toFixed(1)}%) [VƯỢT NGƯỠNG 10%]`
@@ -464,6 +471,7 @@ export async function initiateRework(
       data: {
         orderId,
         actor,
+        actorType: "USER",
         action: "REWORK_INITIATED",
         note: `Điều phối làm lại ${quantity} sản phẩm về công đoạn ${STAGE_LABELS_VI[targetStage]}. Lý do: ${reason}`,
       },
@@ -522,6 +530,7 @@ export async function recordScrap(
     data: {
       orderId,
       actor,
+      actorType: "USER",
       action: "SCRAP_RECORDED",
       note: `Hủy ${scrapQuantity} phế phẩm (${reason}). Hoàn thành mẻ gốm với ${passedQuantity} sản phẩm đạt chuẩn.`,
     },

@@ -7,8 +7,8 @@ interface Props {
 }
 
 const {
-  title = "Gốm Thủ Đức — Điều phối sản xuất",
-  subtitle = "Hệ thống số hóa quy trình sản xuất gốm thủ công & giám sát 6 công đoạn",
+  title = "Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm",
+  subtitle = "Hệ thống số hóa quy trình sản xuất gốm thủ công & giám sát 6 công đoạn liên hoàn",
 } = Astro.props;
 ---
 
@@ -17,8 +17,8 @@ const {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Hệ thống điều phối sản xuất xưởng gốm Gốm Thủ Đức - Kanban 6 công đoạn, trích xuất AI Gemini, cảnh báo Telegram" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4704B'><path d='M12 2C7.5 2 4 5.5 4 10c0 2.5 1.2 4.8 3 6.2V20c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2v-3.8c1.8-1.4 3-3.7 3-6.2 0-4.5-3.5-8-8-8zm-2 18v-2h4v2h-4zm4-4.8l-.6.4-.4.4V16h-2v-.2l-.4-.4-.6-.4C8.6 14.3 7.5 12.3 7.5 10c0-2.5 2-4.5 4.5-4.5s4.5 2 4.5 4.5c0 2.3-1.1 4.3-2.5 5.2z'/></svg>" />
+    <meta name="description" content="Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm - Kanban 6 công đoạn, trích xuất AI Gemini, cảnh báo Telegram" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4704B'><path d='M12 2a4 4 0 0 0-4 4c0 1.5.8 2.8 2 3.5V11a2 2 0 0 0-2 2v1a5 5 0 0 0 3 4.58V20a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-1.42A5 5 0 0 0 20 14v-1a2 2 0 0 0-2-2v-1.5c1.2-.7 2-2 2-3.5a4 4 0 0 0-4-4h-4zm0 2h4a2 2 0 1 1 0 4h-4a2 2 0 1 1 0-4z'/></svg>" />
     <title>{title}</title>
   </head>
   <body class="min-h-screen flex flex-col">
@@ -28,17 +28,19 @@ const {
         {/* Brand identity */}
         <div class="flex items-center gap-3">
           <a href="/" class="group flex items-center gap-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-terracotta-500 to-terracotta-700 text-white shadow-md shadow-terracotta-500/20 transition group-hover:scale-105">
-              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2a4 4 0 0 0-4 4c0 1.5.8 2.8 2 3.5V11a2 2 0 0 0-2 2v1a5 5 0 0 0 3 4.58V20a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-1.42A5 5 0 0 0 20 14v-1a2 2 0 0 0-2-2v-1.5c1.2-.7 2-2 2-3.5a4 4 0 0 0-4-4h-4zm0 2h4a2 2 0 1 1 0 4h-4a2 2 0 1 1 0-4z"/>
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-terracotta-500 to-terracotta-700 text-white shadow-md shadow-terracotta-500/20 transition group-hover:scale-105">
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 2h8l2 5H6l2-5Z" />
+                <path d="M6 7c0 6 2 13 6 13s6-7 6-13" />
+                <path d="M9 14h6" />
               </svg>
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <span class="text-lg font-bold tracking-tight text-clay-900 group-hover:text-terracotta-600 transition">
-                  Gốm Thủ Đức
+                <span class="text-base sm:text-lg font-bold tracking-tight text-clay-900 group-hover:text-terracotta-600 transition">
+                  Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm
                 </span>
-                <span class="rounded bg-terracotta-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-terracotta-700">
+                <span class="hidden sm:inline-flex rounded bg-terracotta-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-terracotta-700">
                   Xưởng sản xuất
                 </span>
               </div>
@@ -47,29 +49,15 @@ const {
           </a>
         </div>
 
-        {/* Status badges & External link */}
+        {/* Status badges */}
         <div class="flex items-center gap-3">
-          <div class="hidden md:flex items-center gap-2 rounded-full border border-clay-200 bg-clay-50 px-3 py-1 text-xs text-clay-600">
+          <div class="flex items-center gap-2 rounded-full border border-clay-200 bg-clay-50 px-3 py-1 text-xs text-clay-600">
             <span class="relative flex h-2 w-2">
               <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
               <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
             </span>
-            <span>Hệ thống trực tuyến</span>
+            <span class="font-medium">Chuyền trực tuyến</span>
           </div>
-
-          <a
-            href="https://gomthuduc.vn/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-clay-200 bg-white px-3 py-1.5 text-xs font-medium text-clay-700 shadow-xs transition hover:border-terracotta-300 hover:bg-terracotta-50 hover:text-terracotta-600"
-          >
-            <span>gomthuduc.vn</span>
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-              <polyline points="15 3 21 3 21 9"></polyline>
-              <line x1="10" y1="14" x2="21" y2="3"></line>
-            </svg>
-          </a>
         </div>
       </div>
     </header>
@@ -82,13 +70,13 @@ const {
     <!-- Subtle Brand Footer -->
     <footer class="mt-auto border-t border-clay-200 bg-white/70 py-4 text-center text-xs text-clay-500">
       <div class="mx-auto flex max-w-[1680px] flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6">
-        <p>© 2026 Gốm Thủ Đức · Hệ thống điều phối sản xuất gốm thủ công (MVP Pipeline)</p>
+        <p>© 2026 Hệ Thống Điều Phối & Giám Sát Quy Trình Xưởng Gốm · Quản lý điều phối sản xuất</p>
         <div class="flex items-center gap-4 text-clay-400">
           <span>Gemini AI 3.7 Flash</span>
           <span>•</span>
           <span>Telegram Bot Alert</span>
           <span>•</span>
-          <span>Kanban 6 Stages</span>
+          <span>Kanban 6 Công đoạn</span>
         </div>
       </div>
     </footer>

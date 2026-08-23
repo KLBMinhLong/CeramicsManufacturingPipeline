@@ -24,6 +24,7 @@ import {
   CreateOrderBodySchema,
   EditOrderBodySchema,
   OverrideFeasibilityBodySchema,
+  PRODUCT_TYPE_MAP,
   QcResultBodySchema,
   RejectOrderBodySchema,
   ReworkBodySchema,
@@ -59,6 +60,7 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
         data: {
           orderId: order.id,
           actor: "Hệ thống AI Gemini",
+          actorType: "SYSTEM",
           action: "ORDER_CREATED_NEEDS_INPUT",
           note: `Đơn hàng cần bổ sung thông số: [${extraction.missingFields.join(", ")}]`,
         },
@@ -94,12 +96,14 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
       },
     });
 
+    const productLabel = PRODUCT_TYPE_MAP[fields.productType] || fields.productType;
     await prisma.productionLog.create({
       data: {
         orderId: order.id,
         actor: "Hệ thống AI Gemini",
+        actorType: "SYSTEM",
         action: orderStatus === "needs_input" ? "ORDER_CREATED_NEEDS_INPUT" : "ORDER_CREATED_READY_FOR_REVIEW",
-        note: `Bóc tách thành công: ${fields.quantity} ${fields.productType}, men ${fields.glazeType}. Khả năng đáp ứng: ${feasibility.status}.${
+        note: `Bóc tách thành công: ${fields.quantity} ${productLabel}, men ${fields.glazeType}. Khả năng đáp ứng: ${feasibility.status}.${
           fields.missingFields && fields.missingFields.length > 0 ? ` (Thiếu: ${fields.missingFields.join(", ")})` : ""
         }`,
       },

@@ -33,6 +33,19 @@ async function main() {
       console.log(`Updated Order #${o.orderSeq} (${o.id}) -> completed (${passedQuantity}/${o.quantity} passed).`);
     }
   }
+
+  // Sync actorType for human actors
+  const humanLogs = await prisma.productionLog.updateMany({
+    where: {
+      actor: {
+        notIn: ["Hệ thống AI Gemini", "Hệ thống"],
+      },
+    },
+    data: {
+      actorType: "USER",
+    },
+  });
+  console.log(`Updated ${humanLogs.count} production logs to actorType USER.`);
 }
 
 main().finally(() => prisma.$disconnect());

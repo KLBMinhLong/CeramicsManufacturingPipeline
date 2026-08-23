@@ -165,22 +165,30 @@ export default function ProductionLogTimeline({ logs }: ProductionLogTimelinePro
       {filteredLogs.length === 0 ? (
         <p className="text-center py-6 text-xs text-clay-400">Không có nhật ký phù hợp bộ lọc.</p>
       ) : (
-        <div className="relative border-l-2 border-clay-200 pl-4 space-y-4">
+        <div className="relative border-l-2 border-clay-200 ml-3 pl-6 space-y-4">
           {filteredLogs.map((log) => {
             const config = ACTION_TYPE_CONFIG[log.action as ActionType];
-            const isSystem = log.actorType === "SYSTEM" || log.actor.toLowerCase().includes("ai") || log.actor.toLowerCase().includes("hệ thống");
+            const actorLower = log.actor.toLowerCase();
+            const isHuman =
+              actorLower.includes("quản lý") ||
+              actorLower.includes("thợ") ||
+              actorLower.includes("kcs") ||
+              actorLower.includes("kiểm định") ||
+              actorLower.includes("nhân viên") ||
+              log.actorType === "USER";
+            const isSystem = !isHuman;
 
             return (
               <div key={log.id} className="relative group">
-                {/* Dot */}
-                <div className="absolute -left-[21px] top-1 flex h-4 w-4 items-center justify-center rounded-full bg-white border-2 border-clay-300 group-hover:border-terracotta-500 transition">
+                {/* Dot perfectly centered on left border line */}
+                <div className="absolute -left-[37px] top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white border-2 border-clay-300 group-hover:border-terracotta-500 shadow-xs transition z-10">
                   {getActionIcon(log.action)}
                 </div>
 
-                <div className="rounded-xl border border-clay-200/70 bg-clay-50/50 p-3 text-xs transition hover:bg-white hover:shadow-xs">
+                <div className="rounded-xl border border-clay-200/70 bg-clay-50/50 p-3.5 text-xs transition hover:bg-white hover:shadow-xs">
                   {/* Top line: Action badge + Actor + Time */}
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span
                         className={`rounded-md px-2 py-0.5 text-[10px] font-bold border ${
                           config?.bg ?? "bg-clay-100"
@@ -192,12 +200,12 @@ export default function ProductionLogTimeline({ logs }: ProductionLogTimelinePro
                       <span className="font-bold text-clay-800">{log.actor}</span>
 
                       {isSystem ? (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-blue-100 px-1.5 py-0.2 text-[9px] font-semibold text-blue-700">
+                        <span className="inline-flex items-center gap-1 rounded bg-blue-100 px-1.5 py-0.5 text-[9px] font-semibold text-blue-700">
                           <Bot className="h-2.5 w-2.5" />
-                          Hệ thống
+                          Hệ thống AI
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-semibold text-amber-800">
+                        <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold text-amber-800">
                           <UserCheck className="h-2.5 w-2.5" />
                           Thợ / Quản lý
                         </span>
@@ -214,7 +222,7 @@ export default function ProductionLogTimeline({ logs }: ProductionLogTimelinePro
 
                   {/* Note text */}
                   {log.note && (
-                    <p className="mt-1.5 text-clay-700 leading-relaxed font-normal bg-white/70 p-2 rounded-lg border border-clay-100">
+                    <p className="mt-2 text-clay-700 leading-relaxed font-normal bg-white p-2.5 rounded-lg border border-clay-100 break-words">
                       {log.note}
                     </p>
                   )}

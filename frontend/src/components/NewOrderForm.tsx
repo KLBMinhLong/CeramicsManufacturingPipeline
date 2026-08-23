@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Sparkles, Loader2, CheckCircle2, AlertTriangle, AlertCircle, Plus, Wand2, X } from "lucide-react";
 import { api } from "../lib/api";
+import { getProductTypeVi } from "../lib/constants";
 
 interface SampleOrder {
   label: string;
@@ -56,7 +57,7 @@ export default function NewOrderForm() {
         setMessage(`Đơn #${order.orderCode} đã được lưu nhưng chuyển sang trạng thái "Cần kiểm tra lại" do mô tả thiếu dữ liệu bắt buộc (số lượng/loại sản phẩm).`);
       } else {
         setIsNeedsReview(false);
-        setMessage(`Đã tạo thành công mẻ gốm #${order.orderCode} — ${order.quantity} ${order.productType} (${order.glazeType}, ${order.firingTempCelsius}°C, ~${order.clayEstimateKg}kg đất).`);
+        setMessage(`Đã tạo thành công mẻ gốm #${order.orderCode} — ${order.quantity} ${getProductTypeVi(order.productType)} (${order.glazeType}, ${order.firingTempCelsius}°C, ~${order.clayEstimateKg}kg đất).`);
       }
       setRawDescription("");
     } catch (err) {

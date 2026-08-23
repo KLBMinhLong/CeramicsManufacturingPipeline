@@ -256,50 +256,59 @@ export default function OrderDetailView({ id: propId }: { id?: string }) {
           )}
         </div>
 
-        {/* ─── 6-Stage Visual Progress Bar ─── */}
-        <div className="border-b border-clay-200 px-6 py-5">
-          <div className="flex items-center gap-1">
-            {STAGES.map((stage, idx) => {
-              const isDone = idx < currentStageIdx;
-              const isCurrent = idx === currentStageIdx;
+        {/* ─── 6-Stage Visual Progress Bar (Pixel-Perfect Alignment) ─── */}
+        <div className="border-b border-clay-200 bg-white px-6 py-6 overflow-x-auto">
+          <div className="min-w-[620px]">
+            <div className="relative">
+              {/* Background Connecting Line (Centered at Y=16px from node 1 to node 6) */}
+              <div className="absolute left-[8.33%] right-[8.33%] top-4 -translate-y-1/2 h-0.5 bg-clay-200 z-0" />
 
-              return (
-                <div key={stage.code} className="flex flex-1 items-center">
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-300 ${
-                        isDone
-                          ? "border-emerald-500 bg-emerald-500 text-white"
-                          : isCurrent
-                            ? "border-terracotta-500 bg-terracotta-500 text-white ring-4 ring-terracotta-500/20"
-                            : "border-clay-300 bg-white text-clay-400"
-                      }`}
-                    >
-                      {isDone ? <Check className="h-4 w-4" /> : idx + 1}
+              {/* Completed Dynamic Progress Line */}
+              <div
+                className="absolute left-[8.33%] top-4 -translate-y-1/2 h-0.5 bg-emerald-500 z-0 transition-all duration-500"
+                style={{
+                  width: `${(Math.min(currentStageIdx, STAGES.length - 1) / (STAGES.length - 1)) * 83.34}%`,
+                }}
+              />
+
+              {/* 6 Step Nodes */}
+              <div className="relative z-10 grid grid-cols-6 text-center">
+                {STAGES.map((stage, idx) => {
+                  const isDone = idx < currentStageIdx;
+                  const isCurrent = idx === currentStageIdx;
+
+                  return (
+                    <div key={stage.code} className="flex flex-col items-center">
+                      {/* Circle Indicator */}
+                      <div
+                        className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-300 shadow-xs ${
+                          isDone
+                            ? "border-emerald-500 bg-emerald-500 text-white"
+                            : isCurrent
+                              ? "border-terracotta-500 bg-terracotta-500 text-white ring-4 ring-terracotta-500/20 scale-110"
+                              : "border-clay-300 bg-white text-clay-400"
+                        }`}
+                      >
+                        {isDone ? <Check className="h-4 w-4" /> : idx + 1}
+                      </div>
+
+                      {/* Step Label */}
+                      <span
+                        className={`mt-2.5 max-w-[95px] text-center text-xs leading-tight transition-colors ${
+                          isDone
+                            ? "font-bold text-emerald-800"
+                            : isCurrent
+                              ? "font-bold text-terracotta-700"
+                              : "font-medium text-clay-500"
+                        }`}
+                      >
+                        {stage.label}
+                      </span>
                     </div>
-                    <span
-                      className={`max-w-[85px] text-center text-[10px] leading-tight ${
-                        isDone
-                          ? "font-bold text-emerald-700"
-                          : isCurrent
-                            ? "font-bold text-terracotta-600"
-                            : "text-clay-400"
-                      }`}
-                    >
-                      {stage.label}
-                    </span>
-                  </div>
-
-                  {idx < STAGES.length - 1 && (
-                    <div
-                      className={`mx-1 h-0.5 flex-1 rounded transition-all duration-300 ${
-                        isDone ? "bg-emerald-500" : "bg-clay-200"
-                      }`}
-                    />
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
