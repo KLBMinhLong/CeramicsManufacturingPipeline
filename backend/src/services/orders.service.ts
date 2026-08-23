@@ -101,8 +101,26 @@ export async function approveOrder(
   });
   if (!order) throw new OrderNotFoundError();
 
+  if (order.status === "completed") {
+    throw new OrderActionForbiddenError(
+      "Đơn hàng này đã hoàn tất xuất xưởng và đã chuyển vào Kho lưu trữ, không thể duyệt lại!"
+    );
+  }
+
   if (order.status === "approved" || order.status === "in_production") {
-    return order;
+    throw new OrderActionForbiddenError(
+      "Đơn hàng này đã được phê duyệt và hiện đang trong chuyền sản xuất!"
+    );
+  }
+
+  if (order.status === "cancelled" || order.status === "rejected") {
+    throw new OrderActionForbiddenError(
+      `Đơn hàng đang ở trạng thái "${order.status}", không thể duyệt vào sản xuất!`
+    );
+  }
+
+  if (order.status !== "ready_for_review" && order.status !== "needs_input" && order.status !== "needs_review") {
+    throw new OrderActionForbiddenError(`Không thể duyệt đơn ở trạng thái: ${order.status}`);
   }
 
   if (order.feasibilityStatus === "not_feasible") {
@@ -167,6 +185,13 @@ export async function rejectOrder(
   });
   if (!order) throw new OrderNotFoundError();
 
+  if (order.status === "completed") {
+    throw new OrderActionForbiddenError("Đơn hàng này đã hoàn tất xuất xưởng, không thể từ chối!");
+  }
+  if (order.status === "in_production" || order.status === "approved") {
+    throw new OrderActionForbiddenError("Đơn hàng đang trong chuyền sản xuất, không thể từ chối!");
+  }
+
   const updated = await prisma.order.update({
     where: { id: orderId },
     data: {
@@ -202,6 +227,10 @@ export async function editOrder(
     where: { id: orderId, ...activeOrderFilter },
   });
   if (!order) throw new OrderNotFoundError();
+
+  if (order.status === "completed") {
+    throw new OrderActionForbiddenError("Đơn hàng này đã hoàn tất xuất xưởng, không thể chỉnh sửa!");
+  }
 
   const productType = data.productType ?? order.productType;
   const quantity = data.quantity ?? order.quantity;
@@ -267,6 +296,10 @@ export async function overrideFeasibility(
   });
   if (!order) throw new OrderNotFoundError();
 
+  if (order.status !== "ready_for_review" && order.status !== "needs_input" && order.status !== "needs_review") {
+    throw new OrderActionForbiddenError("Chỉ có thể phê duyệt vượt hạn mức khi đơn còn ở Cổng kiểm duyệt!");
+  }
+
   const updated = await prisma.order.update({
     where: { id: orderId },
     data: {
@@ -304,6 +337,11 @@ export async function advanceStage(
   });
   if (!order) throw new OrderNotFoundError();
 
+  if (order.status === "completed") {
+    throw new InvalidStageTransitionError(
+      "Mẻ gốm này đã hoàn tất xuất xưởng và chuyển vào Kho lưu trữ, không thể chuyển tiếp công đoạn."
+    );
+  }
   if (order.status === "needs_input" || order.status === "ready_for_review" || order.status === "rejected") {
     throw new InvalidStageTransitionError("Đơn hàng cần được Quản lý duyệt trước khi chuyển công đoạn.");
   }
@@ -368,6 +406,9 @@ export async function recordQcResult(
     where: { id: orderId, ...activeOrderFilter },
   });
   if (!order) throw new OrderNotFoundError();
+  if (order.status === "completed") {
+    throw new InvalidStageTransitionError("Mẻ gốm này đã hoàn tất kiểm định QC và chuyển vào Kho lưu trữ trước đó.");
+  }
   if (order.currentStage !== "qc_packaging") {
     throw new InvalidStageTransitionError("Kết quả QC chỉ có thể ghi nhận tại công đoạn QC & Đóng gói");
   }
