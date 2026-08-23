@@ -220,46 +220,49 @@ curl -X POST http://localhost:3000/api/orders/{id}/qc-result \
 
 ---
 
-### 1.6 Frontend - Kanban Board 🟡 IN PROGRESS
+### 1.6 Frontend - Kanban Board & Order Detail ✅ COMPLETED
 
 **Priority:** P0 (15 points UI in rubric)  
-**Estimated:** 4 hours | **Remaining:** ~2 hours  
+**Estimated:** 4 hours | **Actual:** ~4 hours  
 **Owner:** Frontend Team
 
 - [x] Setup Astro + Tailwind
 - [x] Configure custom design tokens (clay/terracotta colors)
-- [x] Create `Layout.astro` with header
+- [x] Create `Layout.astro` with brand pottery emblem & live system status
 - [x] Implement `KanbanBoard.tsx` (main island)
-  - [x] 6 columns for 6 stages
-  - [x] Polling (5-10s interval)
-  - [x] Responsive (horizontal scroll on mobile)
-- [x] Implement `OrderCard.astro` component
-  - [x] Display: order code, product, quantity
-  - [x] Badge for urgent orders
-  - [x] Warning indicator for `needs_review`
-  - [x] Action button per stage
+  - [x] 6 columns for 6 physical production stages
+  - [x] Factory summary metrics bar (Active, Urgent, Needs Review, Output)
+  - [x] Polling (6s interval) + optimistic updates
+  - [x] Search & Filter toolbar (All / Urgent / Needs Review)
+  - [x] Responsive (horizontal scroll with custom scrollbar)
+  - [x] Mini stage progress dots (1/6 - 6/6) on cards
+  - [x] Action button per stage & QC modal
 - [x] Implement `NewOrderForm.tsx` island
-  - [x] Textarea for raw description
+  - [x] Natural language intake with Gemini 3.7 Flash
+  - [x] Categorized quick sample chips
   - [x] Submit → POST /api/orders
-  - [x] Loading state ("Đang phân tích đơn bằng AI...")
-  - [x] Error handling
-- [ ] Implement `OrderDetail.tsx` page
-  - [ ] Timeline of stage transitions
-  - [ ] Alerts feed
-  - [ ] QC result input (if at qc_packaging stage)
-- [ ] Polish UI/UX
-  - [ ] Hover effects
-  - [ ] Smooth transitions
-  - [ ] Empty states
-  - [ ] Error states
+  - [x] Animated loading & step indicator
+  - [x] Feedback handling (Success / Needs review / Error)
+- [x] Implement `OrderDetail.tsx` page (`/orders/:id` via SSR)
+  - [x] Visual 6-step stage progression bar
+  - [x] Specifications grid (Clay estimate, firing temp, glaze, dimensions)
+  - [x] Timeline of stage transitions with relative timestamps (vi-VN)
+  - [x] Alerts feed with defect rate badges
+  - [x] QC result input with real-time rate calculation
+- [x] Polish UI/UX
+  - [x] Warm clay & terracotta design tokens (aligned with gomthuduc.vn)
+  - [x] Hover effects & card lift transitions
+  - [x] Smooth feedback alerts
+  - [x] Contextual empty states with icons
+  - [x] Accessible focus states & contrast compliance
 
 **Definition of Done:**
 - ✅ Kanban board displays orders grouped by stage
-- ✅ Can create order via form
-- ✅ Can advance stages via button click
-- ⏳ Can view order detail and submit QC
-- ⏳ Visual design matches gomthuduc.vn brand
-- ⏳ Mobile usable (tested on tablet/phone)
+- ✅ Can create order via form with natural Vietnamese input
+- ✅ Can advance stages sequentially via button click
+- ✅ Can view order detail and submit QC with instant Telegram alert
+- ✅ Visual design matches gomthuduc.vn brand
+- ✅ Mobile usable & responsive layout
 
 **UI Checklist (gomthuduc.vn alignment):**
 - [x] Warm earth tones (clay/terracotta palette)
