@@ -214,7 +214,35 @@ ${hasMissing ? `\n⚠️ <i>Đơn thiếu thông số: ${params.missingFields!.j
 }
 
 /**
- * Send stage completion alert with Advance Stage button
+ * Send order approved notification with Advance to stage 2 button
+ */
+export async function notifyOrderApproved(
+  orderCode: string,
+  orderId: string,
+  actor: string
+): Promise<void> {
+  const text = `✅ <b>MẺ GỐM #${orderCode} ĐÃ ĐƯỢC DUYỆT VÀO SẢN XUẤT!</b>
+• <b>Phê duyệt bởi:</b> ${actor}
+• <b>Công đoạn hiện tại:</b> 1. Tạo hình mộc
+
+<i>Thợ xưởng tiến hành tạo hình và bấm nút dưới đây khi hoàn tất:</i>`;
+
+  const buttons: InlineKeyboardButton[][] = [
+    [
+      {
+        text: "➡️ Chuyển sang: Phơi sấy & Sửa mộc",
+        callback_data: `advance:${orderId}:drying_trimming`,
+      },
+    ],
+  ];
+
+  await sendTelegramMessage(text, {
+    replyMarkup: { inline_keyboard: buttons },
+  });
+}
+
+/**
+ * Send stage completion alert with Advance Stage button or QC decision buttons
  */
 export async function notifyStageCompleted(
   orderCode: string,
@@ -231,7 +259,21 @@ export async function notifyStageCompleted(
 
   const buttons: InlineKeyboardButton[][] = [];
 
-  if (nextStage && orderId) {
+  if (stage === "qc_packaging" && orderId) {
+    // QC Stage buttons right in Telegram
+    buttons.push([
+      {
+        text: "✅ QC Đạt Chuẩn (0 lỗi - Xuất xưởng)",
+        callback_data: `qc_pass:${orderId}`,
+      },
+    ]);
+    buttons.push([
+      {
+        text: "⚠️ QC Báo Lỗi (Chọn số lượng lỗi)",
+        callback_data: `qc_fail_menu:${orderId}`,
+      },
+    ]);
+  } else if (nextStage && orderId) {
     buttons.push([
       {
         text: `➡️ Chuyển sang: ${nextStageLabel}`,

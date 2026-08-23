@@ -1,6 +1,6 @@
 # Sổ Tay Hướng Dẫn Sử Dụng Telegram Bot Điều Hành Xưởng Gốm
 
-Tài liệu hướng dẫn toàn diện dành cho **Admin / Quản lý xưởng** và **Nhân viên / Thợ sản xuất** để điều phối, chuyển công đoạn, kiểm duyệt đơn hàng và tra cứu tiến độ sản xuất trực tiếp trên Telegram.
+Tài liệu hướng dẫn toàn diện dành cho **Admin / Quản lý xưởng** và **Nhân viên / Thợ sản xuất** để điều phối, chuyển công đoạn, duyệt đơn, kiểm định QC và tra cứu tiến độ sản xuất trực tiếp trên Telegram.
 
 ---
 
@@ -19,9 +19,10 @@ Hệ thống tự động nhận diện danh tính và phân quyền dựa trên
     (Admin kiêm Quản lý xưởng)               (Nhân viên / Thợ xưởng)
   ───────────────────────────────         ───────────────────────────────
   • Duyệt / Từ chối đơn hàng mới          • Bấm chuyển công đoạn sản xuất
-  • Quyết định Làm lại (Rework)           • Tra cứu tiến độ chuyền 6 bước
-  • Quyết định Hủy phế phẩm (Scrap)       • Tra cứu chi tiết mẻ gốm
-  • Chuyển bước công đoạn                 • Nhắn tin yêu cầu tạo đơn AI
+  • Nhập kiểm định QC (Pass / Lỗi)        • Tra cứu tiến độ chuyền 6 bước
+  • Quyết định Làm lại (Rework)           • Tra cứu chi tiết mẻ gốm
+  • Quyết định Hủy phế phẩm (Scrap)       • Tạo đơn hàng qua lệnh /create
+  • Chuyển bước công đoạn                 • Nhắn tin trò chuyện tự do trong nhóm
   • Gán role cho thành viên khác          • ⛔ Bị chặn nếu bấm nút Duyệt/QC
 ```
 
@@ -34,7 +35,7 @@ Mỗi thành viên khi vào nhóm có thể kiểm tra định danh của mình 
 ```text
 /myid
 ```
-*(hoặc `/start`, `/info`)*
+*(hoặc `/start`)*
 
 **Bot sẽ phản hồi thông tin:**
 > 👋 **Xin chào Nguyễn Văn A!**
@@ -45,7 +46,7 @@ Mỗi thành viên khi vào nhóm có thể kiểm tra định danh của mình 
 ---
 
 ### B. Admin gán quyền cho nhân viên khác (`/setrole`)
-Chỉ tài khoản có quyền **Admin** mới có thể thực hiện lệnh này:
+Chỉ tài khoản có quyền **Admin** mới có thể thực hiện lệnh này. Hệ thống hỗ trợ linh hoạt cả chữ hoa, chữ thường và tiếng Việt:
 
 - **Gán quyền Nhân viên (Staff):**
   ```text
@@ -73,7 +74,7 @@ Bot sẽ liệt kê danh sách toàn bộ thành viên đã đăng ký trong h�
 
 ### 📌 Kịch bản 1: Phê duyệt đơn hàng mới vừa tiếp nhận
 
-Khi một đơn hàng mới được tạo (từ Web hoặc tin nhắn chat), Bot sẽ gửi thẻ thông tin vào nhóm:
+Khi một đơn hàng mới được tạo (từ Web hoặc lệnh `/create`), Bot sẽ gửi thẻ thông tin vào nhóm:
 
 ```
 📋 TIẾP NHẬN ĐƠN MỚI #GOM-15
@@ -91,12 +92,13 @@ Khi một đơn hàng mới được tạo (từ Web hoặc tin nhắn chat), Bo
 2. **Nếu Admin bấm `[✅ Duyệt vào sản xuất]`**:
    - Đơn hàng lập tức được duyệt vào **Bước 1: Tạo hình mộc**.
    - Bảng Kanban trên Web nhảy thẻ sang cột "1. Tạo hình mộc" ngay tức thì.
-   - Tin nhắn trên Telegram tự động cập nhật:
+   - Tin nhắn trên Telegram tự động cập nhật và **đính kèm sẵn nút chuyển tiếp**:
      > ━━━━━━━━━━━━━━━━━━━━  
      > ✅ **ĐÃ DUYỆT BỞI:** Nguyễn Văn A (Admin)  
-     > ⏱ *Lúc: 19:15:20 → Chuyển vào Bước 1: Tạo hình mộc*
+     > ⏱ *Lúc: 19:15:20 → Chuyển vào Bước 1: Tạo hình mộc*  
+     > [ ➡️ Chuyển sang: Phơi sấy & Sửa mộc ]
 3. **Nếu Admin bấm `[❌ Từ chối]`**:
-   - Đơn hàng chuyển sang trạng thái từ chối và ghi nhận người từ chối.
+   - Đơn hàng chuyển sang trạng thái từ chối.
 
 ---
 
@@ -121,98 +123,67 @@ Mẻ gốm #GOM-15 đã hoàn thành tạo hình mộc
 
 ---
 
-### 📌 Kịch bản 3: Xử lý sự cố kiểm định QC vượt ngưỡng lỗi 10%
+### 📌 Kịch bản 3: Kiểm định chất lượng QC trực tiếp trên Telegram (Admin)
 
-Nếu công đoạn QC phát hiện tỷ lệ lỗi $> 10\%$, Bot sẽ kích hoạt cảnh báo nguy cấp đỏ:
+Khi mẻ gốm hoàn tất nung và chuyển tới bước **6. QC & Đóng gói**, Bot lập tức hiển thị bộ nút kiểm định QC:
 
 ```
-⚠️ CẢNH BÁO QC NGUY CẤP
-Công đoạn QC phát hiện 25/200 sản phẩm lỗi (13%) ở mẻ #GOM-15 
-→ Cần Quản lý / Admin ra quyết định xử lý!
+🏭 TIẾN ĐỘ CHUYỀN SẢN XUẤT
+Mẻ gốm #GOM-15 đã vào lò nung (hoàn tất nung 1250°C) → Chuyển sang QC & Đóng gói
 
-[ 🔄 Làm lại Tráng men (Rework) ]   [ 🗑️ Hủy phế phẩm (Scrap) ]
+[ ✅ QC Đạt Chuẩn (0 lỗi - Xuất xưởng) ]
+[ ⚠️ QC Báo Lỗi (Chọn số lượng lỗi) ]
 ```
 
-- **Quyền hạn:** Chỉ có **Admin** mới được phép bấm các nút này.
-- **Nếu chọn `[🔄 Làm lại Tráng men]`**: 
-  - Mẻ gốm được điều phối chuyển lùi về trạm tráng men để khắc phục.
-  - Kanban tự động chuyển lùi thẻ về cột "4. Tráng men".
-- **Nếu chọn `[🗑️ Hủy phế phẩm]`**: 
-  - Ghi nhận hủy 25 phế phẩm không thể sửa chữa, 175 sản phẩm đạt chuẩn hoàn tất xuất xưởng và chuyển vào Kho Lưu Trữ.
+1. **Nếu đạt 100% không lỗi**:
+   - Admin bấm **`[✅ QC Đạt Chuẩn (0 lỗi - Xuất xưởng)]`**.
+   - Mẻ gốm hoàn tất xuất xưởng, tự động chuyển vào **Kho Lưu Trữ** trên Web.
+   - Tin nhắn cập nhật: *"✅ QC ĐẠT TIÊU CHUẨN (0 LỖI) — Hoàn tất & chuyển vào Kho Lưu Trữ."*
+2. **Nếu phát hiện sản phẩm lỗi**:
+   - Admin bấm **`[⚠️ QC Báo Lỗi]`** $\rightarrow$ Menu chọn nhanh số lượng lỗi (5%, 10%, 15%, 25%...) xuất hiện ngay trên chat.
+   - Chọn số lỗi:
+     - **Nếu lỗi $\le 10\%$ (An toàn)**: Đơn hàng hoàn tất xuất xưởng và lưu trữ.
+     - **Nếu lỗi $> 10\%$ (Nguy cấp)**: Bot hiện ngay 2 nút quyết định quản lý:
+       - `[🔄 Làm lại Tráng men (Rework)]`: Điều phối mẻ gốm chuyển lùi về trạm tráng men.
+       - `[🗑️ Hủy phế phẩm (Scrap)]`: Ghi nhận hủy phế phẩm và xuất xưởng số lượng đạt chuẩn.
 
 ---
 
 ## 4. Hướng Dẫn Tra Cứu Bằng Lệnh Chat (Bot Commands)
 
-### 1. `/chuyen` hoặc `/status` — Xem tiến độ 6 công đoạn chuyền
-Gõ lệnh:
-```text
-/chuyen
-```
-Bot sẽ tổng hợp số lượng và danh sách các mẻ gốm đang nằm tại từng trạm của xưởng:
-```
-🏭 TIẾN ĐỘ CHUYỀN SẢN XUẤT (6 CÔNG ĐOẠN)
-Tổng số mẻ đang chạy: 4 mẻ
+Hệ thống sử dụng **bộ lệnh chuẩn quốc tế** rõ ràng, dễ nhớ:
 
-1. Tạo hình mộc (1 mẻ):
-  • #GOM-16: 150 Bát ăn cơm (Men: Men ngọc)
-
-2. Phơi sấy & Sửa mộc (1 mẻ):
-  • #GOM-15: 200 Bình hoa (Men: Men lam)
-
-3. Vẽ họa tiết (0 mẻ):
-  — Trống —
-
-4. Tráng men (1 mẻ):
-  • #GOM-14: 100 Đĩa hoa sen (Men: Men rạn)
-
-5. Nung lò (1 mẻ):
-  • #GOM-12: 50 Ấm chén (Men: Men rạn)
-
-6. QC & Đóng gói (0 mẻ):
-  — Trống —
-```
+| Lệnh | Cú pháp | Quyền hạn | Mục đích |
+| :--- | :--- | :--- | :--- |
+| **Định danh** | `/myid` (hoặc `/start`) | Tất cả | Xem Telegram ID và quyền hiện tại |
+| **Tiến độ chuyền** | `/status` | Tất cả | Xem tình trạng 6 công đoạn xưởng |
+| **Đơn chờ duyệt** | `/review` | Tất cả (Admin duyệt) | Xem và duyệt nhanh đơn mới |
+| **Tra cứu mẻ** | `/order <mã_mẻ>` | Tất cả | Tra cứu thông số kỹ thuật mẻ gốm (kèm nút QC nếu ở bước 6) |
+| **Tạo đơn AI** | `/create <mô tả>` | Tất cả | Tạo đơn hàng mới bằng AI Gemini |
+| **Danh sách user** | `/users` | Tất cả | Xem danh sách thành viên trong nhóm |
+| **Gán quyền** | `/setrole @user ADMIN\|STAFF` | **Chỉ Admin** | Gán vai trò cho thành viên |
+| **Trợ giúp** | `/help` | Tất cả | Xem menu hướng dẫn sử dụng |
 
 ---
 
-### 2. `/review` hoặc `/duyet` — Xem danh sách đơn chờ duyệt
-Gõ lệnh:
+## 5. Tạo Đơn Hàng Bằng Lệnh `/create` (Không Ảnh Hưởng Đến Chat Nhóm)
+
+> 💡 **LƯU Ý:** Các thành viên có thể nhắn tin, trao đổi công việc tự do trong nhóm chat mà Bot **sẽ không can thiệp hay tự ý tạo đơn**. Bot chỉ kích hoạt AI khi bạn dùng lệnh `/create`!
+
+**Cú pháp:**
 ```text
-/review
+/create <Mô tả yêu cầu sản xuất>
 ```
-Bot sẽ liệt kê các đơn hàng mới đang nằm tại Cổng Chờ Duyệt kèm các nút bấm `[✅ Duyệt #GOM-xx]` để Admin phê duyệt nhanh hàng loạt ngay trong chat.
 
----
-
-### 3. `/don <Mã_Đơn>` — Tra cứu chi tiết một mẻ gốm cụ thể
-Gõ lệnh kèm mã đơn:
+**Ví dụ thực tế:**
 ```text
-/don GOM-15
+/create 150 ấm chén men rạn cổ cao 18cm nung nhiệt độ 1200 độ C giao trong vòng 12 ngày
 ```
-Bot trả về thông số kỹ thuật chi tiết:
-```
-📦 THÔNG TIN MẺ GỐM #GOM-15
-• Trạng thái: in_production
-• Công đoạn hiện tại: Phơi sấy & Sửa mộc
-• Sản phẩm: 200 Bình hoa men lam cao 35cm
-• Men gốm: Men lam (Nung 1250°C)
-• Đất sét: ~90 kg
-• Hạn hoàn thành: 10 ngày
-• Mô tả gốc: "Làm 200 bình hoa men lam nung 1250 độ cao 35cm giao trong 10 ngày"
-```
-
----
-
-## 5. Tạo Đơn Hàng Tự Động Bằng Tin Nhắn Tự Nhiên (AI Intake)
-
-Bất kỳ thành viên nào trong nhóm (hoặc nhắn riêng với Bot) chỉ cần nhắn tin văn bản mô tả yêu cầu sản xuất thông thường, ví dụ:
-
-> *"Xưởng làm giúp anh 150 ấm chén men rạn cổ, nung nhiệt độ 1200 độ C, cao 18cm, hạn giao trong vòng 12 ngày nhé"*
 
 **Hệ thống AI Gemini sẽ tự động xử lý:**
 1. Trích xuất thông số: Số lượng `150`, Loại `ấm chén`, Men `men rạn`, Nhiệt độ `1200°C`, Cao `18cm`, Hạn `12 ngày`.
 2. Phân tích khả năng đáp ứng công suất (Feasibility Check).
-3. Tạo đơn hàng và phản hồi ngay vào chat kèm nút `[✅ Duyệt vào sản xuất]` để Admin bấm duyệt!
+3. Tạo đơn hàng và phản hồi ngay vào chat kèm nút `[✅ Duyệt vào sản xuất]` để Admin phê duyệt.
 
 ---
 
@@ -224,19 +195,6 @@ Mọi hành động bấm nút hay gõ lệnh qua Telegram đều được hệ 
 | :--- | :--- |
 | Admin bấm `[✅ Duyệt]` | `Actor: "Nguyễn Văn A (Admin Telegram)"` $\rightarrow$ Hành động: `MANAGER_APPROVED` |
 | Thợ bấm `[➡️ Chuyển bước]` | `Actor: "Trần Văn B (Nhân viên Telegram)"` $\rightarrow$ Hành động: `STAGE_TRANSITION` |
-| Nhắn tin tạo đơn AI | `Actor: "Lê Văn C (Telegram)"` $\rightarrow$ Hành động: `ORDER_CREATED_READY_FOR_REVIEW` |
+| Admin bấm `[✅ QC Đạt Chuẩn]` | `Actor: "Nguyễn Văn A (Admin Telegram)"` $\rightarrow$ Hành động: `QC_PASSED` |
 | Admin bấm `[🔄 Rework]` | `Actor: "Nguyễn Văn A (Admin Telegram)"` $\rightarrow$ Hành động: `REWORK_INITIATED` |
-
----
-
-## 7. Bảng Tổng Hợp Lệnh Nhanh (Cheat Sheet)
-
-| Lệnh | Cú pháp | Quyền hạn | Mục đích |
-| :--- | :--- | :--- | :--- |
-| **Định danh** | `/myid` | Tất cả | Xem Telegram ID và quyền hiện tại |
-| **Tiến độ chuyền** | `/status` hoặc `/chuyen` | Tất cả | Xem tình trạng 6 công đoạn xưởng |
-| **Đơn chờ duyệt** | `/review` hoặc `/duyet` | Tất cả (Admin duyệt) | Xem và duyệt nhanh đơn mới |
-| **Tra cứu mẻ** | `/don <mã_mẻ>` | Tất cả | Tra cứu thông số kỹ thuật mẻ gốm |
-| **Danh sách user** | `/users` | Tất cả | Xem danh sách thành viên trong nhóm |
-| **Gán quyền** | `/setrole @user <ADMIN\|STAFF>` | **Chỉ Admin** | Gán vai trò cho thành viên |
-| **Trợ giúp** | `/help` | Tất cả | Xem menu hướng dẫn sử dụng |
+| Admin bấm `[🗑️ Scrap]` | `Actor: "Nguyễn Văn A (Admin Telegram)"` $\rightarrow$ Hành động: `SCRAP_RECORDED` |

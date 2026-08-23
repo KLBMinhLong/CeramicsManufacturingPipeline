@@ -80,11 +80,11 @@ Tài liệu này hướng dẫn chi tiết từng bước từ A–Z cách tạo
    ```text
    myid - Xem Telegram ID và vai trò của bạn
    status - Xem tiến độ chuyền sản xuất 6 công đoạn
-   chuyen - Xem tiến độ chuyền sản xuất 6 công đoạn
    review - Xem danh sách đơn hàng chờ duyệt
-   don - Tra cứu chi tiết mẻ gốm (VD: /don GOM-10)
+   order - Tra cứu chi tiết mẻ gốm (VD: /order GOM-10)
+   create - Tạo đơn hàng bằng AI (VD: /create 200 lọ hoa men lam 10 ngày)
    users - Xem danh sách thành viên xưởng
-   setrole - Gán quyền thành viên (Chỉ Admin)
+   setrole - Gán quyền thành viên (Chỉ Admin: /setrole @user ADMIN|STAFF)
    help - Hướng dẫn điều phối qua Telegram
    ```
 

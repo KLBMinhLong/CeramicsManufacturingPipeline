@@ -6,7 +6,7 @@ import {
   canTransition,
   formatOrderCode,
 } from "../constants/stages.js";
-import { notifyCriticalDefect, notifyStageCompleted, sendTelegramAlert } from "./telegram.service.js";
+import { notifyCriticalDefect, notifyOrderApproved, notifyStageCompleted, sendTelegramAlert } from "./telegram.service.js";
 import { calculateFeasibility } from "./feasibility.service.js";
 import { estimateClayKg, resolveFiringTemp, resolvePriority } from "./order-defaults.js";
 import { type EditOrderBody, PRODUCT_TYPE_MAP } from "../schemas/order.schema.js";
@@ -146,9 +146,7 @@ export async function approveOrder(
 
   const orderCode = formatOrderCode(updated.orderSeq);
   try {
-    await sendTelegramAlert(
-      `Đơn hàng #${orderCode} (${updated.quantity} cái) đã được Quản lý xưởng phê duyệt và bắt đầu sản xuất tại công đoạn Tạo hình mộc.`
-    );
+    await notifyOrderApproved(orderCode, updated.id, approvedBy);
   } catch {
     // telegram optional
   }

@@ -128,11 +128,25 @@ export async function isTelegramAdmin(telegramId: string | number): Promise<bool
   return user.role === "ADMIN";
 }
 
+export function normalizeRole(input: string): TelegramRole | null {
+  const upper = input.trim().toUpperCase();
+  if (["ADMIN", "MANAGER", "QUANLY", "QUAN_LY", "ADMINISTRATOR"].includes(upper)) {
+    return "ADMIN";
+  }
+  if (["STAFF", "NHANVIEN", "NHAN_VIEN", "WORKER", "THO", "THO_XUONG"].includes(upper)) {
+    return "STAFF";
+  }
+  return null;
+}
+
 export async function setTelegramUserRole(
   identifier: string,
   newRole: TelegramRole
 ): Promise<{ success: boolean; message: string; user?: TelegramUserData }> {
   const clean = identifier.replace("@", "").trim();
+  if (!clean) {
+    return { success: false, message: "❌ Thiếu định danh người dùng (username hoặc Telegram ID)." };
+  }
 
   try {
     const existing = (await (prisma as any).$queryRawUnsafe(
@@ -140,27 +154,51 @@ export async function setTelegramUserRole(
       clean
     )) as TelegramUserData[];
 
-    if (!existing || existing.length === 0) {
+    if (existing && existing.length > 0) {
+      const user = existing[0]!;
+      await (prisma as any).$executeRawUnsafe(
+        `UPDATE "TelegramUser" SET "role" = $2::"TelegramRole", "updatedAt" = NOW() WHERE "telegramId" = $1`,
+        user.telegramId,
+        newRole
+      );
+
+      const updated = { ...user, role: newRole };
+      userCache.set(user.telegramId, updated);
+
       return {
-        success: false,
-        message: `Không tìm thấy người dùng "${identifier}" trong hệ thống. Người này cần tương tác với Bot trong nhóm ít nhất 1 lần trước khi gán quyền.`,
+        success: true,
+        message: `✅ Đã gán quyền <b>${newRole}</b> cho ${user.firstName || user.username || user.telegramId} (@${user.username || "n/a"}).`,
+        user: updated,
       };
     }
 
-    const user = existing[0]!;
+    // Provision placeholder if not interacted yet
+    const isNumericId = /^\d+$/.test(clean);
+    const placeholderId = isNumericId ? clean : `user_${clean}`;
+    const placeholderUsername = isNumericId ? null : clean;
+
     await (prisma as any).$executeRawUnsafe(
-      `UPDATE "TelegramUser" SET "role" = $2::"TelegramRole", "updatedAt" = NOW() WHERE "telegramId" = $1`,
-      user.telegramId,
+      `INSERT INTO "TelegramUser" ("id", "telegramId", "username", "firstName", "lastName", "role", "createdAt", "updatedAt")
+       VALUES (gen_random_uuid()::text, $1, $2, $3, NULL, $4::"TelegramRole", NOW(), NOW())
+       ON CONFLICT ("telegramId") DO UPDATE SET "role" = $4::"TelegramRole", "updatedAt" = NOW()`,
+      placeholderId,
+      placeholderUsername,
+      clean,
       newRole
     );
 
-    const updated = { ...user, role: newRole };
-    userCache.set(user.telegramId, updated);
+    const created = (await (prisma as any).$queryRawUnsafe(
+      `SELECT * FROM "TelegramUser" WHERE "telegramId" = $1 LIMIT 1`,
+      placeholderId
+    )) as TelegramUserData[];
+
+    const user = created[0]!;
+    userCache.set(placeholderId, user);
 
     return {
       success: true,
-      message: `✅ Đã gán quyền **${newRole}** cho ${user.firstName || user.username || user.telegramId} (@${user.username || "n/a"}).`,
-      user: updated,
+      message: `✅ Đã gán quyền <b>${newRole}</b> cho @${clean}. Quyền sẽ tự động áp dụng ngay khi thành viên tương tác.`,
+      user,
     };
   } catch (err) {
     return {
