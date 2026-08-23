@@ -15,6 +15,8 @@
 | **[architecture.md](./architecture.md)** | Tech stack, repo layout, database schema, API contracts, environment setup | Before scaffolding code |
 | **[ai-prompts.md](./ai-prompts.md)** | Gemini prompt design, JSON schema, post-processing logic, 8 regression test cases | Before implementing `ai.service.ts` |
 | **[ui-guidelines.md](./ui-guidelines.md)** | Visual design system aligned with gomthuduc.vn brand, Kanban layout, UX patterns | Before frontend work (step 6) |
+| **[telegram-bot-setup.md](./telegram-bot-setup.md)** | Hướng dẫn cấu hình Telegram Bot từ A–Z (@BotFather, permissions, webhook/polling) | Khi thiết lập bot & group chat |
+| **[telegram-bot-user-guide.md](./telegram-bot-user-guide.md)** | Sổ tay hướng dẫn sử dụng bot cho Admin và Nhân viên (Nút bấm, lệnh chat, tạo đơn AI) | Khi vận hành điều phối qua Telegram |
 
 ### 🚀 Enhanced Specification (Full Scope - Not Yet Implemented)
 
