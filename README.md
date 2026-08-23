@@ -14,8 +14,7 @@ Hệ thống số hóa toàn diện quy trình tiếp nhận đơn hàng, giám 
 - [6. Điều Phối 2 Chiều Qua Telegram Bot](#6-điều-phối-2-chiều-qua-telegram-bot)
 - [7. Bộ Kiểm Thử Hồi Quy AI (8/8 Cases Pass)](#7-bộ-kiểm-thử-hồi-quy-ai-88-cases-pass)
 - [8. Sơ Đồ Cấu Trúc Thư Mục](#8-sơ-đồ-cấu-trúc-thư-mục)
-- [9. Kịch Bản Gợi Ý Video Demo (2–3 phút)](#9-kịch-bản-gợi-ý-video-demo-23-phút)
-- [10. Danh Mục Tài Liệu Kèm Theo](#10-danh-mục-tài-liệu-kèm-theo)
+- [9. Danh Mục Tài Liệu Kèm Theo](#10-danh-mục-tài-liệu-kèm-theo)
 
 ---
 
@@ -262,26 +261,7 @@ CeramicsManufacturingPipeline/
 
 ---
 
-## 9. Kịch Bản Gợi Ý Video Demo (2–3 phút)
-
-1. **Phút 0:00 - 0:45 | Tiếp nhận & Bóc tách AI**:
-   - Nhập một câu mô tả tự do trên Web hoặc gõ `/create 150 lọ hoa men lam cao 35cm nung 1250 độ giao trong 10 ngày`.
-   - Xem AI bóc tách thông số và phân tích khả năng đáp ứng công suất (Feasibility Check).
-2. **Phút 0:45 - 1:30 | Duyệt đơn & Vận hành Chuyền 6 Bước**:
-   - Nhấn "Duyệt vào sản xuất" $\rightarrow$ Đơn vào Bước 1 (Tạo hình mộc).
-   - Di chuyển mẻ gốm qua từng công đoạn: *Tạo hình $\rightarrow$ Phơi sấy $\rightarrow$ Vẽ $\rightarrow$ Tráng men $\rightarrow$ Nung lò*.
-   - Mở xem Nhật ký kiểm toán (`ProductionLog`) ghi nhận chi tiết danh tính người thao tác.
-3. **Phút 1:30 - 2:15 | Kiểm định QC & Phân nhánh Rework/Scrap**:
-   - Tại công đoạn QC, thử nhập lỗi $>10\%$ $\rightarrow$ Bật cảnh báo đỏ nguy cấp.
-   - Thử nghiệm điều phối *Làm lại (Rework)* về trạm Tráng men, hoặc *Hủy phế phẩm (Scrap)*.
-   - Khi QC đạt chuẩn $\rightarrow$ Mẻ gốm hoàn tất xuất xưởng và tự động chuyển vào Kho Lưu Trữ (`/archive`).
-4. **Phút 2:15 - 3:00 | Điều khiển 2 chiều qua Telegram Bot**:
-   - Mở nhóm Telegram, gõ `/status` để xem toàn cảnh chuyền xưởng.
-   - Bấm các nút tương tác `[✅ Duyệt]`, `[➡️ Chuyển bước]`, `[✅ QC Đạt Chuẩn]` ngay trong chat Telegram $\rightarrow$ Bảng Kanban trên Web cập nhật song song theo thời gian thực.
-
----
-
-## 10. Danh Mục Tài Liệu Kèm Theo
+## 9. Danh Mục Tài Liệu Kèm Theo
 
 - 📘 **[Cấu Hình Biến Môi Trường & Lấy API Keys](./docs/environment-setup-guide.md)**
 - 🤖 **[Hướng Dẫn Cấu Hình Telegram Bot (@BotFather)](./docs/telegram-bot-setup.md)**
