@@ -108,7 +108,7 @@ Tài liệu này hướng dẫn chi tiết từng bước từ A–Z cách tạo
    - **Tài khoản Bot** vừa tạo ở Bước 1.
 3. Thăng cấp Bot thành **Quản trị viên (Administrator)** của nhóm (Cấp đủ quyền: *Send Messages, Post Messages, Pin Messages*).
 4. **Lấy Chat ID của nhóm**:
-   - Cách 1: Thêm bot `@RawDataBot` hoặc `@getidsbot` vào group $\rightarrow$ Bot sẽ in ra JSON có chứa trường `chat.id` (thường bắt đầu bằng dấu âm `-100...`, ví dụ: `-1003900373052`). Sau đó xóa bot lấy ID ra khỏi group.
+   - Cách 1: Thêm bot `@RawDataBot` hoặc `@getidsbot` vào group $\rightarrow$ Bot sẽ in ra JSON có chứa trường `chat.id` (thường bắt đầu bằng dấu âm `-100...`, ví dụ: `-1001234567890`). Sau đó xóa bot lấy ID ra khỏi group.
    - Cách 2: Gửi 1 tin nhắn bất kỳ vào group $\rightarrow$ Mở trình duyệt truy cập:
      ```text
      https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getUpdates
@@ -130,10 +130,10 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gom_thu_duc
 GEMINI_API_KEY=your_gemini_api_key
 
 # Telegram Bot Token (Lấy từ @BotFather)
-TELEGRAM_BOT_TOKEN=8554311986:AAHI_jrfoPJ5pdu9eVf0mO0VkkhzSRab9Js
+TELEGRAM_BOT_TOKEN=123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ_example
 
 # ID Nhóm Chat Telegram nhận thông báo và điều phối
-TELEGRAM_CHAT_ID=-1003900373052
+TELEGRAM_CHAT_ID=-1001234567890
 
 # (Tùy chọn) Danh sách Telegram User ID của Admin (cách nhau bởi dấu phẩy)
 # Người có ID trong danh sách này sẽ luôn tự động có quyền ADMIN
