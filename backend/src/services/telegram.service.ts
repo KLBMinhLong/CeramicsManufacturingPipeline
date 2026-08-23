@@ -202,8 +202,8 @@ ${hasMissing ? `\n⚠️ <i>Đơn thiếu thông số: ${params.missingFields!.j
   } else {
     buttons.push([
       {
-        text: "✏️ Bổ sung thông số trên Web",
-        url: `http://localhost:4321/review`,
+        text: "✏️ Xem đơn chờ bổ sung",
+        callback_data: `review_list`,
       },
     ]);
   }

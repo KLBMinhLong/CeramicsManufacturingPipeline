@@ -419,6 +419,27 @@ async function handleCallbackQuery(cb: NonNullable<TelegramUpdate["callback_quer
     return;
   }
 
+  // ── ACTION: REVIEW LIST (View pending orders needing review) ──
+  if (action === "review_list") {
+    try {
+      const needsInputOrders = await listOrders({ status: "needs_input" });
+      const readyOrders = await listOrders({ status: "ready_for_review" });
+      const allPending = [...needsInputOrders, ...readyOrders];
+
+      if (allPending.length === 0) {
+        await answerTelegramCallbackQuery(queryId, "🎉 Hiện không có đơn hàng nào cần bổ sung thông số!", true);
+        return;
+      }
+
+      await answerTelegramCallbackQuery(queryId);
+      const lines = allPending.slice(0, 10).map(o => `• <b>#${formatOrderCode(o.orderSeq)}</b>: ${o.quantity} ${o.productType} (${o.status === "needs_input" ? "⚠️ Thiếu thông số" : "Chờ duyệt"}) - <i>${o.rawDescription.slice(0, 50)}...</i>`);
+      await sendTelegramMessage(`📋 <b>DANH SÁCH ĐƠN HÀNG CHỜ DUYỆT / BỔ SUNG (${allPending.length} đơn):</b>\n\n${lines.join("\n")}\n\n👉 <i>Dùng lệnh <code>/order GOM-xx</code> để xem chi tiết hoặc mở Cổng Kiểm Duyệt trên Web.</i>`);
+    } catch (err) {
+      await answerTelegramCallbackQuery(queryId, `❌ Lỗi: ${err instanceof Error ? err.message : String(err)}`, true);
+    }
+    return;
+  }
+
   // Default fallback
   await answerTelegramCallbackQuery(queryId);
 }
